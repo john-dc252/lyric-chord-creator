@@ -1,4 +1,8 @@
 dist
+client/dist
+client/dev-dist
+dev-dist
+server/target
 .wrangler
 .output
 .vercel
@@ -9,9 +13,12 @@ app.config.timestamp_*.js
 # Environment
 .env
 .env*.local
+server/.env
+client/.env
 
 # dependencies
 /node_modules
+/client/node_modules
 
 # IDEs and editors
 /.idea

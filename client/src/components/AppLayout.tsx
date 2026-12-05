@@ -1,9 +1,20 @@
-import { type ParentProps } from 'solid-js';
+import { onSettled, type ParentProps } from 'solid-js';
 import { paths } from '../router';
 import Sidebar from './Sidebar';
+import RemoteConflictModal from './RemoteConflictModal';
 import { toggleSidebar, isSidebarCollapsed } from '../lib/sidebar-state';
+import { refreshAuth } from '../lib/auth-store';
+import { refreshCloudLibraries } from '../lib/cloud-libraries-store';
 
 export default function AppLayout(props: ParentProps) {
+  onSettled(() => {
+    void refreshAuth().then((user) => {
+      if (user) {
+        void refreshCloudLibraries();
+      }
+    });
+  });
+
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors">
       {/* Global Top Application Header Bar with Hamburger and Logo */}
@@ -69,6 +80,9 @@ export default function AppLayout(props: ParentProps) {
           {props.children}
         </main>
       </div>
+
+      {/* Global Remote Cloud Conflict Resolution Modal */}
+      <RemoteConflictModal />
     </div>
   );
 }

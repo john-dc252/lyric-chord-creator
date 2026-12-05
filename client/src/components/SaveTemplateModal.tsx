@@ -1,5 +1,13 @@
 import { createSignal, createMemo, Show, For, onSettled } from 'solid-js';
-import { isTemplateNameUnique, saveTemplate, type SavedTemplate } from '../lib/templates-store';
+import {
+  activeLibraryId,
+  getTemplateLibraryId,
+  isTemplateNameUnique,
+  LOCAL_LIBRARY_ID,
+  saveTemplate,
+  type SavedTemplate,
+} from '../lib/templates-store';
+import { cloudLibraries, pushCloudTemplate } from '../lib/cloud-libraries-store';
 import { extractSongTitle, extractSongsMetadata } from '../lib/template-processor';
 
 interface SaveTemplateModalProps {
@@ -23,7 +31,17 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
     return '';
   };
 
+  const defaultTargetLibrary = () => {
+    if (props.existingTemplate) {
+      return getTemplateLibraryId(props.existingTemplate);
+    }
+    return activeLibraryId() || LOCAL_LIBRARY_ID;
+  };
+
   const [name, setName] = createSignal(defaultInitialName(), { name: 'save_template_name' });
+  const [targetLibraryId, setTargetLibraryId] = createSignal(defaultTargetLibrary(), {
+    name: 'save_template_target_library',
+  });
   const [errorMessage, setErrorMessage] = createSignal<string | null>(null, { name: 'save_error' });
 
   const songsList = createMemo(() => extractSongsMetadata(props.content));
@@ -32,7 +50,13 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
 
   const isUnique = createMemo(() => {
     if (!trimmedName()) return true;
-    return isTemplateNameUnique(trimmedName(), props.existingTemplate?.id);
+    return isTemplateNameUnique(trimmedName(), props.existingTemplate?.id, targetLibraryId());
+  });
+
+  const targetLibraryLabel = createMemo(() => {
+    const id = targetLibraryId();
+    if (id === LOCAL_LIBRARY_ID) return 'Local Library';
+    return cloudLibraries().find((l) => l.id === id)?.name || 'Cloud Library';
   });
 
   onSettled(() => {
@@ -51,12 +75,17 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
     }
 
     if (!isUnique()) {
-      setErrorMessage(`A template named "${val}" already exists. Please choose a unique name.`);
+      setErrorMessage(
+        `A template named "${val}" already exists in ${targetLibraryLabel()}. Please choose a unique name.`,
+      );
       return;
     }
 
-    const result = saveTemplate(val, props.content, props.existingTemplate?.id);
+    const result = saveTemplate(val, props.content, props.existingTemplate?.id, targetLibraryId());
     if (result.success && result.template) {
+      if (targetLibraryId() !== LOCAL_LIBRARY_ID) {
+        void pushCloudTemplate(result.template);
+      }
       props.onSaveSuccess(result.template);
       props.onClose();
     } else {
@@ -85,10 +114,12 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
             </div>
             <div>
               <h2 id="save-modal-title" class="font-bold text-sm text-slate-900 dark:text-white">
-                {props.existingTemplate ? 'Update Saved Template' : 'Save Template to Local Library'}
+                {props.existingTemplate ? 'Update Saved Template' : 'Save Template'}
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">
-                Templates are stored locally on your device
+                {targetLibraryId() === LOCAL_LIBRARY_ID
+                  ? 'Templates are stored locally on your device'
+                  : `Syncs as .lcct.txt to ${targetLibraryLabel()}`}
               </p>
             </div>
           </div>
@@ -104,6 +135,36 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
 
         {/* Form Body */}
         <form onSubmit={handleSave} class="p-5 space-y-4">
+          {/* Destination Library Picker */}
+          <Show when={cloudLibraries().length > 0}>
+            <div>
+              <label
+                for="template-library-select"
+                class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Save To Library
+              </label>
+              <select
+                id="template-library-select"
+                value={targetLibraryId()}
+                onChange={(e) => {
+                  setTargetLibraryId(e.currentTarget.value);
+                  setErrorMessage(null);
+                }}
+                class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              >
+                <option value={LOCAL_LIBRARY_ID}>Local Library (This Device)</option>
+                <For each={cloudLibraries()}>
+                  {(lib) => (
+                    <option value={lib.id}>
+                      {lib.name} ({lib.provider === 'google_drive' ? 'Google Drive' : 'OneDrive'})
+                    </option>
+                  )}
+                </For>
+              </select>
+            </div>
+          </Show>
+
           <div>
             <label
               for="template-name-input"

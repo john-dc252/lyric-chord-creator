@@ -1,15 +1,19 @@
-import { createSignal } from 'solid-js';
+import { createMemo, createSignal } from 'solid-js';
 import { extractSongArtist, extractSongTitle, extractSongsMetadata } from './template-processor';
 import {
   dbGetAllTemplates,
   dbPutTemplate,
   dbDeleteTemplate,
   dbResetToSeed,
+  LOCAL_LIBRARY_ID,
+  normalizeTemplateRecord,
   type SavedTemplate,
+  type SyncStatus,
   SEED_DEFAULT_TEMPLATE,
 } from './db';
 
-export type { SavedTemplate };
+export type { SavedTemplate, SyncStatus };
+export { LOCAL_LIBRARY_ID };
 
 export type SearchField = 'all' | 'name' | 'title' | 'artist' | 'lyrics';
 
@@ -36,6 +40,44 @@ export const [activeTemplateId, setActiveTemplateIdSignal] = createSignal<string
   { name: 'active_template_id_signal' },
 );
 
+export const [activeLibraryId, setActiveLibraryId] = createSignal<string>(LOCAL_LIBRARY_ID, {
+  name: 'active_library_id_signal',
+});
+
+/**
+ * Signal incremented when an external action (e.g. "Load Remote Changes" in conflict modal)
+ * replaces the active editor's content in-place.
+ */
+export const [editorExternalUpdate, setEditorExternalUpdate] = createSignal<{
+  seq: number;
+  content: string;
+} | null>(null, { name: 'editor_external_update' });
+
+let externalUpdateSeq = 0;
+
+export function pushExternalEditorContent(content: string): void {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, content);
+    } catch {}
+  }
+  externalUpdateSeq += 1;
+  setEditorExternalUpdate({ seq: externalUpdateSeq, content });
+}
+
+export function getTemplateLibraryId(template: Pick<SavedTemplate, 'libraryId'>): string {
+  return template.libraryId || LOCAL_LIBRARY_ID;
+}
+
+export const localTemplates = createMemo(
+  () => savedTemplates().filter((t) => getTemplateLibraryId(t) === LOCAL_LIBRARY_ID),
+  { name: 'local_templates_memo' },
+);
+
+export function getTemplatesForLibrary(libraryId: string): SavedTemplate[] {
+  return savedTemplates().filter((t) => getTemplateLibraryId(t) === libraryId);
+}
+
 // Asynchronously load and initialize from IndexedDB on startup
 if (typeof window !== 'undefined') {
   try {
@@ -48,8 +90,8 @@ if (typeof window !== 'undefined') {
   dbGetAllTemplates()
     .then((templates) => {
       if (templates && templates.length > 0) {
-        currentTemplatesList = templates;
-        setSavedTemplates([...templates]);
+        currentTemplatesList = templates.map(normalizeTemplateRecord);
+        setSavedTemplates([...currentTemplatesList]);
       }
     })
     .catch((err) => {
@@ -58,14 +100,14 @@ if (typeof window !== 'undefined') {
 }
 
 function updateState(templates: SavedTemplate[]): void {
-  currentTemplatesList = templates;
-  setSavedTemplates([...templates]);
+  currentTemplatesList = templates.map(normalizeTemplateRecord);
+  setSavedTemplates([...currentTemplatesList]);
 }
 
 export function setSavedTemplatesList(templates: SavedTemplate[]): void {
   updateState(templates);
   if (typeof window !== 'undefined') {
-    for (const tpl of templates) {
+    for (const tpl of currentTemplatesList) {
       dbPutTemplate(tpl).catch((e) => console.error('Failed to save to IndexedDB:', e));
     }
   }
@@ -91,13 +133,20 @@ export function setActiveTemplateId(id: string | null): void {
 }
 
 /**
- * Checks if a template name is unique (case-insensitive).
+ * Checks if a template name is unique within a specific library (case-insensitive).
  */
-export function isTemplateNameUnique(name: string, excludeId?: string): boolean {
+export function isTemplateNameUnique(
+  name: string,
+  excludeId?: string,
+  libraryId: string = LOCAL_LIBRARY_ID,
+): boolean {
   const normalized = name.trim().toLowerCase();
   if (!normalized) return false;
   return !currentTemplatesList.some(
-    (t) => t.name.trim().toLowerCase() === normalized && t.id !== excludeId,
+    (t) =>
+      getTemplateLibraryId(t) === libraryId &&
+      t.name.trim().toLowerCase() === normalized &&
+      t.id !== excludeId,
   );
 }
 
@@ -108,19 +157,25 @@ export interface SaveTemplateResult {
 }
 
 /**
- * Saves a new template or updates an existing one in IndexedDB with unique name validation.
+ * Saves a new template or updates an existing one in IndexedDB with per-library unique name validation.
  */
 export function saveTemplate(
   name: string,
   content: string,
   existingId?: string,
+  targetLibraryId?: string,
 ): SaveTemplateResult {
   const trimmedName = name.trim();
   if (!trimmedName) {
     return { success: false, error: 'Template name cannot be empty.' };
   }
 
-  if (!isTemplateNameUnique(trimmedName, existingId)) {
+  const currentList = currentTemplatesList;
+  const existingItem = existingId ? currentList.find((t) => t.id === existingId) : undefined;
+  const libraryId =
+    targetLibraryId ?? (existingItem ? getTemplateLibraryId(existingItem) : LOCAL_LIBRARY_ID);
+
+  if (!isTemplateNameUnique(trimmedName, existingId, libraryId)) {
     return {
       success: false,
       error: `A template named "${trimmedName}" already exists. Please choose a unique name.`,
@@ -130,21 +185,27 @@ export function saveTemplate(
   const now = Date.now();
   const title = extractSongTitle(content);
   const artist = extractSongArtist(content);
+  const isCloud = libraryId !== LOCAL_LIBRARY_ID;
 
-  const currentList = currentTemplatesList;
   let updatedList: SavedTemplate[];
   let savedItem: SavedTemplate;
 
   if (existingId) {
     const existingIndex = currentList.findIndex((t) => t.id === existingId);
     if (existingIndex >= 0) {
+      const prev = currentList[existingIndex];
+      const movingLibrary = getTemplateLibraryId(prev) !== libraryId;
       savedItem = {
-        ...currentList[existingIndex],
+        ...prev,
+        libraryId,
         name: trimmedName,
         content,
         title,
         artist,
         updatedAt: now,
+        remoteFileId: movingLibrary ? undefined : prev.remoteFileId,
+        remoteEtag: movingLibrary ? undefined : prev.remoteEtag,
+        syncStatus: isCloud ? 'pending_push' : 'local_only',
       };
       updatedList = [
         ...currentList.slice(0, existingIndex),
@@ -154,24 +215,28 @@ export function saveTemplate(
     } else {
       savedItem = {
         id: existingId,
+        libraryId,
         name: trimmedName,
         content,
         title,
         artist,
         createdAt: now,
         updatedAt: now,
+        syncStatus: isCloud ? 'pending_push' : 'local_only',
       };
       updatedList = [savedItem, ...currentList];
     }
   } else {
     savedItem = {
       id: generateId(),
+      libraryId,
       name: trimmedName,
       content,
       title,
       artist,
       createdAt: now,
       updatedAt: now,
+      syncStatus: isCloud ? 'pending_push' : 'local_only',
     };
     updatedList = [savedItem, ...currentList];
   }
@@ -179,10 +244,70 @@ export function saveTemplate(
   updateState(updatedList);
   setActiveTemplateId(savedItem.id);
 
-  // Persist to IndexedDB
   dbPutTemplate(savedItem).catch((e) => console.error('Failed to put template to IndexedDB:', e));
 
   return { success: true, template: savedItem };
+}
+
+/**
+ * Patches sync metadata (remoteFileId, remoteEtag, syncStatus, content, updatedAt) on a cached template.
+ */
+export function patchTemplateRecord(
+  id: string,
+  patch: Partial<SavedTemplate>,
+): SavedTemplate | null {
+  const idx = currentTemplatesList.findIndex((t) => t.id === id);
+  if (idx < 0) return null;
+  const next: SavedTemplate = normalizeTemplateRecord({
+    ...currentTemplatesList[idx],
+    ...patch,
+    title: patch.content !== undefined ? extractSongTitle(patch.content) : currentTemplatesList[idx].title,
+    artist: patch.content !== undefined ? extractSongArtist(patch.content) : currentTemplatesList[idx].artist,
+  });
+  const updatedList = [
+    ...currentTemplatesList.slice(0, idx),
+    next,
+    ...currentTemplatesList.slice(idx + 1),
+  ];
+  updateState(updatedList);
+  dbPutTemplate(next).catch((e) => console.error('Failed to patch template in IndexedDB:', e));
+  return next;
+}
+
+/**
+ * Inserts or updates a remote cloud template record in IndexedDB and reactive state.
+ */
+export function upsertCloudTemplateRecord(template: SavedTemplate): SavedTemplate {
+  const normalized = normalizeTemplateRecord(template);
+  const idx = currentTemplatesList.findIndex((t) => t.id === normalized.id);
+  const updatedList =
+    idx >= 0
+      ? [
+          ...currentTemplatesList.slice(0, idx),
+          normalized,
+          ...currentTemplatesList.slice(idx + 1),
+        ]
+      : [normalized, ...currentTemplatesList];
+  updateState(updatedList);
+  dbPutTemplate(normalized).catch((e) => console.error('Failed to upsert cloud template:', e));
+  return normalized;
+}
+
+/**
+ * Removes all locally cached templates belonging to a removed cloud library.
+ */
+export function removeTemplatesForLibrary(libraryId: string): void {
+  const toDelete = currentTemplatesList.filter((t) => getTemplateLibraryId(t) === libraryId);
+  const remaining = currentTemplatesList.filter((t) => getTemplateLibraryId(t) !== libraryId);
+  if (toDelete.length === 0) return;
+
+  updateState(remaining);
+  if (toDelete.some((t) => t.id === activeTemplateId())) {
+    setActiveTemplateId(null);
+  }
+  for (const tpl of toDelete) {
+    dbDeleteTemplate(tpl.id).catch((e) => console.error('Failed to delete cached cloud template:', e));
+  }
 }
 
 /**
@@ -203,32 +328,33 @@ export function deleteTemplate(id: string): boolean {
 }
 
 /**
- * Duplicates a template with an automatically generated unique copy name.
+ * Duplicates a template within the same library with an automatically generated unique copy name.
  */
 export function duplicateTemplate(id: string): SavedTemplate | null {
   const template = currentTemplatesList.find((t) => t.id === id);
   if (!template) return null;
+  const libId = getTemplateLibraryId(template);
 
   let copyName = `${template.name} (Copy)`;
   let counter = 2;
-  while (!isTemplateNameUnique(copyName)) {
+  while (!isTemplateNameUnique(copyName, undefined, libId)) {
     copyName = `${template.name} (Copy ${counter})`;
     counter++;
   }
 
-  const result = saveTemplate(copyName, template.content);
+  const result = saveTemplate(copyName, template.content, undefined, libId);
   return result.success && result.template ? result.template : null;
 }
 
 /**
- * Renames a template ensuring the new name is unique.
+ * Renames a template ensuring the new name is unique within its library.
  */
 export function renameTemplate(id: string, newName: string): SaveTemplateResult {
   const template = currentTemplatesList.find((t) => t.id === id);
   if (!template) {
     return { success: false, error: 'Template not found.' };
   }
-  return saveTemplate(newName, template.content, id);
+  return saveTemplate(newName, template.content, id, getTemplateLibraryId(template));
 }
 
 /**
@@ -242,7 +368,7 @@ export function extractLyricsText(content: string): string {
       return !trimmed.startsWith('@') && !trimmed.startsWith('[');
     })
     .join(' ')
-    .replace(/\{[^}]*\}/g, '') // remove chords
+    .replace(/\{[^}]*\}/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -314,6 +440,7 @@ export function exportTemplateAsFile(name: string, content: string): void {
  */
 export function loadTemplateIntoEditor(template: SavedTemplate): void {
   setActiveTemplateId(template.id);
+  setActiveLibraryId(getTemplateLibraryId(template));
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, template.content);
@@ -326,8 +453,9 @@ export function loadTemplateIntoEditor(template: SavedTemplate): void {
 /**
  * Clears the active template selection and resets the editor content to empty.
  */
-export function createNewTemplate(): void {
+export function createNewTemplate(targetLibraryId: string = LOCAL_LIBRARY_ID): void {
   setActiveTemplateId(null);
+  setActiveLibraryId(targetLibraryId);
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, '');
@@ -338,10 +466,13 @@ export function createNewTemplate(): void {
 }
 
 /**
- * Restores the initial default sample template in IndexedDB.
+ * Restores the initial default sample template in Local Library.
  */
 export function resetToSeedTemplates(): void {
-  updateState([SEED_DEFAULT_TEMPLATE]);
+  const cloudOnly = currentTemplatesList.filter(
+    (t) => getTemplateLibraryId(t) !== LOCAL_LIBRARY_ID,
+  );
+  updateState([SEED_DEFAULT_TEMPLATE, ...cloudOnly]);
   if (typeof window !== 'undefined') {
     dbResetToSeed().catch((e) => console.error('Failed to reset IndexedDB seed:', e));
   }

@@ -33,9 +33,12 @@ import {
 import {
   activeTemplateId,
   exportTemplateAsFile,
+  getTemplateLibraryId,
+  LOCAL_LIBRARY_ID,
   savedTemplates,
   saveTemplate,
 } from '../lib/templates-store';
+import { pushCloudTemplate } from '../lib/cloud-libraries-store';
 import SaveTemplateModal from './SaveTemplateModal';
 import {
   detectPotentialMonospaceFormat,
@@ -371,7 +374,10 @@ export default function TemplateEditor(props: TemplateEditorProps) {
     }
 
     const res = saveTemplate(existing.name, props.value, existing.id);
-    if (res.success) {
+    if (res.success && res.template) {
+      if (getTemplateLibraryId(res.template) !== LOCAL_LIBRARY_ID) {
+        void pushCloudTemplate(res.template);
+      }
       props.onToast?.(`Saved "${existing.name}" successfully!`);
     } else {
       props.onToast?.(res.error || 'Failed to save.');

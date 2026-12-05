@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: lcc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lcc
+      POSTGRES_PASSWORD: lcc
+      POSTGRES_DB: lyric_chord_creator
+    ports:
+      - '5432:5432'
+    volumes:
+      - lcc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lcc -d lyric_chord_creator']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  lcc_pgdata:

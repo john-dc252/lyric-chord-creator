@@ -12,7 +12,12 @@ import {
   extractSongAtLine,
   monospaceToTemplate,
 } from '../lib/template-processor';
-import { activeTemplateId, savedTemplates, createNewTemplate } from '../lib/templates-store';
+import {
+  activeTemplateId,
+  savedTemplates,
+  createNewTemplate,
+  editorExternalUpdate,
+} from '../lib/templates-store';
 
 type BooleanString = 'true' | 'false';
 
@@ -108,6 +113,18 @@ export default function Home() {
       setTemplateStyle(detectTemplateStyle(current));
     }
   });
+
+  // Apply external updates (e.g. "Load Remote Changes" in RemoteConflictModal)
+  createEffect(
+    () => editorExternalUpdate(),
+    (update) => {
+      if (update && update.content !== template()) {
+        setTemplate(update.content);
+        setTemplateStyle(detectTemplateStyle(update.content));
+        showToast('Loaded remote cloud version into Editor.');
+      }
+    },
+  );
 
   // Persist template changes using Solid 2.0 two-argument createEffect(compute, apply)
   createEffect(

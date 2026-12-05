@@ -1,0 +1,83 @@
+import { createSignal } from 'solid-js';
+import {
+  apiDeleteStorageConnection,
+  apiGetMe,
+  apiListStorageConnections,
+  apiLogout,
+  type AuthUser,
+  type ConfiguredProviders,
+  type StorageConnection,
+} from './api-client';
+
+export const [currentUser, setCurrentUser] = createSignal<AuthUser | null>(null, {
+  name: 'auth_current_user',
+});
+
+export const [configuredProviders, setConfiguredProviders] = createSignal<ConfiguredProviders>(
+  { google: true, microsoft: true },
+  { name: 'auth_configured_providers' },
+);
+
+export const [authLoading, setAuthLoading] = createSignal<boolean>(false, {
+  name: 'auth_loading',
+});
+
+export const [backendAvailable, setBackendAvailable] = createSignal<boolean>(true, {
+  name: 'auth_backend_available',
+});
+
+export const [storageConnections, setStorageConnections] = createSignal<StorageConnection[]>([], {
+  name: 'storage_connections',
+});
+
+export async function refreshAuth(): Promise<AuthUser | null> {
+  if (typeof window === 'undefined') return null;
+  setAuthLoading(true);
+  try {
+    const me = await apiGetMe();
+    setBackendAvailable(true);
+    setConfiguredProviders(me.providers);
+    setCurrentUser(me.authenticated ? me.user : null);
+    if (me.authenticated && me.user) {
+      await refreshStorageConnections();
+      return me.user;
+    }
+    setStorageConnections([]);
+    return null;
+  } catch {
+    // Graceful offline / static-only fallback: Local Library continues working normally
+    setBackendAvailable(false);
+    return currentUser();
+  } finally {
+    setAuthLoading(false);
+  }
+}
+
+export async function refreshStorageConnections(): Promise<StorageConnection[]> {
+  if (!currentUser()) {
+    setStorageConnections([]);
+    return [];
+  }
+  try {
+    const list = await apiListStorageConnections();
+    setStorageConnections(list);
+    return list;
+  } catch {
+    return storageConnections();
+  }
+}
+
+export async function disconnectStorageConnection(id: string): Promise<void> {
+  await apiDeleteStorageConnection(id);
+  setStorageConnections((prev) => prev.filter((c) => c.id !== id));
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await apiLogout();
+  } catch {
+    // ignore offline logout failure
+  }
+  setCurrentUser(null);
+  setStorageConnections([]);
+}

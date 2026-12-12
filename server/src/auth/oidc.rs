@@ -2,7 +2,7 @@ use chrono::Utc;
 use openidconnect::{
     AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl, Nonce,
     OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
-    core::{CoreClient, CoreProviderMetadata, CoreResponseType},
+    core::{CoreClient, CoreJsonWebKeySet, CoreProviderMetadata, CoreResponseType},
 };
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use uuid::Uuid;
@@ -93,14 +93,44 @@ async fn discover_provider(
                     "Microsoft OIDC is not configured (set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET)".to_string(),
                 )
             })?;
-            let issuer = IssuerUrl::new(format!(
-                "https://login.microsoftonline.com/{}/v2.0",
+            let discovery_url = format!(
+                "https://login.microsoftonline.com/{}/v2.0/.well-known/openid-configuration",
                 cfg.tenant
-            ))
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-            let metadata = CoreProviderMetadata::discover_async(issuer, &http)
+            );
+            let mut raw_meta: serde_json::Value = state
+                .http
+                .get(&discovery_url)
+                .send()
                 .await
-                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?;
+                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?
+                .error_for_status()
+                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?
+                .json()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Invalid Microsoft OIDC discovery JSON: {e}")))?;
+
+            // Microsoft's /common/v2.0 endpoint returns `https://login.microsoftonline.com/{tenantid}/v2.0`
+            if let Some(iss) = raw_meta.get("issuer").and_then(|v| v.as_str()) {
+                let normalized = iss.replace("{tenantid}", &cfg.tenant);
+                raw_meta["issuer"] = serde_json::Value::String(normalized);
+            }
+
+            let metadata: CoreProviderMetadata = serde_json::from_value(raw_meta)
+                .map_err(|e| AppError::Upstream(format!("Failed to parse Microsoft OIDC metadata: {e}")))?;
+
+            let jwks: CoreJsonWebKeySet = state
+                .http
+                .get(metadata.jwks_uri().as_str())
+                .send()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Microsoft JWKS fetch failed: {e}")))?
+                .error_for_status()
+                .map_err(|e| AppError::Upstream(format!("Microsoft JWKS fetch failed: {e}")))?
+                .json()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Invalid Microsoft JWKS JSON: {e}")))?;
+
+            let metadata = metadata.set_jwks(jwks);
             Ok((
                 metadata,
                 cfg.client_id.clone(),

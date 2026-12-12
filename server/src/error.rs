@@ -127,7 +127,9 @@ impl IntoResponse for AppError {
                 }),
             )
                 .into_response(),
-            AppError::Upstream(msg) => (
+            AppError::Upstream(msg) => {
+                tracing::error!(error = %msg, "Upstream error");
+                (
                 StatusCode::BAD_GATEWAY,
                 Json(ErrorBody {
                     error: msg,
@@ -137,7 +139,8 @@ impl IntoResponse for AppError {
                     remote_content: None,
                 }),
             )
-                .into_response(),
+                .into_response()
+            }
             AppError::Database(err) => {
                 tracing::error!(error = %err, "Database error");
                 (

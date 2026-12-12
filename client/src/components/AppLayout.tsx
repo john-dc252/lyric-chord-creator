@@ -1,19 +1,107 @@
-import { onSettled, type ParentProps } from 'solid-js';
+import { createEffect, createSignal, onSettled, Show, type ParentProps } from 'solid-js';
+import { useSearchParams } from '@solidjs/router';
 import { paths } from '../router';
 import Sidebar from './Sidebar';
 import RemoteConflictModal from './RemoteConflictModal';
 import { toggleSidebar, isSidebarCollapsed } from '../lib/sidebar-state';
-import { refreshAuth } from '../lib/auth-store';
-import { refreshCloudLibraries } from '../lib/cloud-libraries-store';
+import { refreshAuth, setIsOnline } from '../lib/auth-store';
+import { openCloudLibraryModal, refreshCloudLibraries } from '../lib/cloud-libraries-store';
+
+function formatOAuthNotice(kind: 'auth' | 'storage', code: string): string {
+  if (code === 'cancelled' || code === 'access_denied') {
+    return kind === 'auth'
+      ? 'Sign-in was cancelled.'
+      : 'Cloud storage connection was cancelled.';
+  }
+  if (code === 'provider_not_configured') {
+    return kind === 'auth'
+      ? 'This sign-in option is currently unavailable.'
+      : 'This cloud storage option is currently unavailable.';
+  }
+  return kind === 'auth'
+    ? 'Unable to sign in right now. Please try again.'
+    : 'Unable to connect cloud storage right now. Please try again.';
+}
 
 export default function AppLayout(props: ParentProps) {
-  onSettled(() => {
-    void refreshAuth().then((user) => {
-      if (user) {
-        void refreshCloudLibraries();
-      }
-    });
+  const [searchParams, setSearchParams] = useSearchParams<{
+    connected?: string;
+    authError?: string;
+    storageError?: string;
+  }>();
+  const [oauthNotice, setOauthNotice] = createSignal<string | null>(null, {
+    name: 'layout_oauth_notice',
   });
+
+  onSettled(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      void refreshAuth().then((user) => {
+        if (user) {
+          void refreshCloudLibraries();
+        }
+      });
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    setIsOnline(navigator.onLine);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    if (navigator.onLine) {
+      void refreshAuth().then((user) => {
+        if (user) {
+          void refreshCloudLibraries();
+        }
+      });
+    }
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  });
+
+  createEffect(
+    () => {
+      const raw = searchParams.connected;
+      return Array.isArray(raw) ? raw[0] : raw;
+    },
+    (connectedId) => {
+      if (!connectedId) return;
+      setSearchParams({ connected: undefined }, { replace: true });
+      void refreshAuth().then((user) => {
+        if (user) {
+          void refreshCloudLibraries();
+          openCloudLibraryModal(connectedId);
+        }
+      });
+    },
+  );
+
+  createEffect(
+    () => {
+      const rawAuth = searchParams.authError;
+      const rawStorage = searchParams.storageError;
+      const authCode = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+      const storageCode = Array.isArray(rawStorage) ? rawStorage[0] : rawStorage;
+      if (authCode) return { kind: 'auth' as const, code: authCode };
+      if (storageCode) return { kind: 'storage' as const, code: storageCode };
+      return null;
+    },
+    (err) => {
+      if (!err) return;
+      setSearchParams({ authError: undefined, storageError: undefined }, { replace: true });
+      setOauthNotice(formatOAuthNotice(err.kind, err.code));
+      const timer = setTimeout(() => setOauthNotice(null), 5000);
+      return () => clearTimeout(timer);
+    },
+  );
 
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors">
@@ -83,6 +171,27 @@ export default function AppLayout(props: ParentProps) {
 
       {/* Global Remote Cloud Conflict Resolution Modal */}
       <RemoteConflictModal />
+
+      {/* OAuth cancellation / error toast */}
+      <Show when={oauthNotice()}>
+        {(msg) => (
+          <div
+            role="status"
+            class="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold border border-slate-700 dark:border-slate-200 animate-fade-in"
+          >
+            <span class="i-lucide-info w-4 h-4 text-amber-400 dark:text-amber-600 shrink-0" aria-hidden="true" />
+            <span>{msg()}</span>
+            <button
+              type="button"
+              onClick={() => setOauthNotice(null)}
+              class="p-0.5 rounded hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+              aria-label="Dismiss notification"
+            >
+              <span class="i-lucide-x w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

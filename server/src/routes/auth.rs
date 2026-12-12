@@ -98,7 +98,18 @@ async fn oidc_login(
     jar: CookieJar,
 ) -> Result<impl IntoResponse, AppError> {
     let provider = OidcProvider::parse(&provider_raw)?;
-    let start = start_oidc_login(&state, provider).await?;
+    let start = match start_oidc_login(&state, provider).await {
+        Ok(start) => start,
+        Err(AppError::ProviderNotConfigured(_)) => {
+            let target = append_hash_query(
+                &build_frontend_redirect(&state.config.frontend_url, query.return_to.as_deref()),
+                "authError",
+                "provider_not_configured",
+            );
+            return Ok((jar, Redirect::temporary(&target)));
+        }
+        Err(err) => return Err(err),
+    };
 
     let existing = load_session_record(&state, &jar).await?;
     let (existing_token, existing_user_id, mut payload) = match existing {
@@ -133,8 +144,37 @@ async fn oidc_callback(
     jar: CookieJar,
 ) -> Result<impl IntoResponse, AppError> {
     if let Some(err) = query.error {
-        let desc = query.error_description.unwrap_or_default();
-        return Err(AppError::Unauthorized(format!("OIDC login denied: {err} {desc}")));
+        tracing::warn!(
+            provider = %provider_raw,
+            error = %err,
+            description = ?query.error_description,
+            "OIDC callback returned error"
+        );
+        let mut return_to = None;
+        let mut updated_jar = jar;
+        if let Ok(Some((raw_token, record, mut payload))) =
+            load_session_record(&state, &updated_jar).await
+            && let Some(pending) = payload.pending_oidc.take()
+        {
+            return_to = pending.return_to;
+            if let Ok((_, cookie)) =
+                upsert_session(&state, Some(raw_token), record.user_id, payload).await
+            {
+                updated_jar = updated_jar.add(cookie);
+            }
+        }
+
+        let code = if err == "access_denied" {
+            "cancelled"
+        } else {
+            err.as_str()
+        };
+        let target = append_hash_query(
+            &build_frontend_redirect(&state.config.frontend_url, return_to.as_deref()),
+            "authError",
+            code,
+        );
+        return Ok((updated_jar, Redirect::temporary(&target)));
     }
 
     let provider = OidcProvider::parse(&provider_raw)?;
@@ -180,4 +220,10 @@ fn build_frontend_redirect(frontend_url: &str, return_to: Option<&str>) -> Strin
         Some(hash_or_path) if hash_or_path.starts_with('#') => format!("{base}/{hash_or_path}"),
         _ => format!("{base}/#/gallery"),
     }
+}
+
+fn append_hash_query(url: &str, key: &str, value: &str) -> String {
+    let encoded: String = url::form_urlencoded::byte_serialize(value.as_bytes()).collect();
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}{key}={encoded}")
 }

@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createEffect, createSignal, For, Show } from 'solid-js';
 import {
   apiGetGooglePickerToken,
   apiListRemoteFolders,
@@ -8,18 +8,26 @@ import {
   type RemoteFolder,
   type StorageConnection,
 } from '../lib/api-client';
-import { storageConnections } from '../lib/auth-store';
+import { isCloudAvailable, storageConnections } from '../lib/auth-store';
 import { createCloudLibrary } from '../lib/cloud-libraries-store';
 import { pickGoogleDriveFolder } from '../lib/google-picker';
 
 interface CloudLibraryModalProps {
+  initialConnectionId?: string | null;
   onCreated?: (library: CloudLibrary) => void;
   onClose: () => void;
 }
 
 export default function CloudLibraryModal(props: CloudLibraryModalProps) {
   const [selectedConnection, setSelectedConnection] = createSignal<StorageConnection | null>(
-    storageConnections()[0] ?? null,
+    () => {
+      const list = storageConnections();
+      if (props.initialConnectionId) {
+        const matched = list.find((c) => c.id === props.initialConnectionId);
+        if (matched) return matched;
+      }
+      return list[0] ?? null;
+    },
     { name: 'cloud_modal_selected_conn' },
   );
   const [selectedFolder, setSelectedFolder] = createSignal<RemoteFolder | null>(null, {
@@ -79,10 +87,16 @@ export default function CloudLibraryModal(props: CloudLibraryModalProps) {
     setSelectedFolder(null);
     setFolderStack([]);
     setFolders([]);
-    if (conn.provider === 'onedrive') {
-      void loadOneDriveFolders(conn);
-    }
   };
+
+  createEffect(
+    () => selectedConnection(),
+    (conn) => {
+      if (conn?.provider === 'onedrive') {
+        void loadOneDriveFolders(conn);
+      }
+    },
+  );
 
   const handleEnterFolder = (folder: RemoteFolder) => {
     const conn = selectedConnection();
@@ -173,15 +187,17 @@ export default function CloudLibraryModal(props: CloudLibraryModalProps) {
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
+                  disabled={!isCloudAvailable()}
                   onClick={() => handleConnectProvider('google_drive')}
-                  class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+                  class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 transition-colors"
                 >
                   + Google Drive
                 </button>
                 <button
                   type="button"
+                  disabled={!isCloudAvailable()}
                   onClick={() => handleConnectProvider('onedrive')}
-                  class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+                  class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 transition-colors"
                 >
                   + OneDrive
                 </button>
@@ -320,7 +336,7 @@ export default function CloudLibraryModal(props: CloudLibraryModalProps) {
                     </div>
                     <button
                       type="button"
-                      disabled={loadingFolders()}
+                      disabled={!isCloudAvailable() || loadingFolders()}
                       onClick={() => void handleOpenGooglePicker(conn())}
                       class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50 shrink-0"
                     >
@@ -369,7 +385,7 @@ export default function CloudLibraryModal(props: CloudLibraryModalProps) {
             </button>
             <button
               type="submit"
-              disabled={!selectedConnection() || !selectedFolder() || !libraryName().trim() || submitting()}
+              disabled={!isCloudAvailable() || !selectedConnection() || !selectedFolder() || !libraryName().trim() || submitting()}
               class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg shadow-xs"
             >
               <span class="i-lucide-cloud-upload w-3.5 h-3.5" aria-hidden="true" />

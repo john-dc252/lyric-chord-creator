@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { isCloudAvailable } from '../lib/auth-store';
 import {
   activeRemoteConflict,
   dismissRemoteConflict,
@@ -245,9 +246,9 @@ export default function RemoteConflictModal() {
               <div class="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  disabled={resolvingConflict()}
+                  disabled={!isCloudAvailable() || resolvingConflict()}
                   onClick={() => void resolveConflictLoadRemote()}
-                  class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white shadow-xs transition-colors"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-colors"
                 >
                   <span class="i-lucide-cloud-download w-3.5 h-3.5" aria-hidden="true" />
                   <span>Load Remote Changes</span>
@@ -255,9 +256,9 @@ export default function RemoteConflictModal() {
 
                 <button
                   type="button"
-                  disabled={resolvingConflict()}
+                  disabled={!isCloudAvailable() || resolvingConflict()}
                   onClick={() => void resolveConflictOverwriteRemote()}
-                  class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white shadow-xs transition-colors"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-colors"
                 >
                   <span class="i-lucide-cloud-upload w-3.5 h-3.5" aria-hidden="true" />
                   <span>Overwrite Remote Changes</span>

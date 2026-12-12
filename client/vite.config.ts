@@ -127,7 +127,6 @@ export default defineConfig({
         // Prevents the service worker from failing on larger route chunks
         maximumFileSizeToCacheInBytes: 3000000,
         navigateFallback: 'index.html',
-        navigateFallbackAllowlist: [/^\/apps\/lyric-chord-creator/],
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

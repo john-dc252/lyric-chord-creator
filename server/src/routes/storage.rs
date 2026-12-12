@@ -108,7 +108,15 @@ async fn connect_storage(
     jar: CookieJar,
 ) -> Result<impl IntoResponse, AppError> {
     let provider = StorageProviderKind::parse(&provider_raw)?;
-    let start = start_storage_connect(&state, provider)?;
+    let start = match start_storage_connect(&state, provider) {
+        Ok(start) => start,
+        Err(AppError::ProviderNotConfigured(_)) => {
+            let base = state.config.frontend_url.trim_end_matches('/');
+            let target = format!("{base}/#/gallery?storageError=provider_not_configured");
+            return Ok((jar, Redirect::temporary(&target)));
+        }
+        Err(err) => return Err(err),
+    };
 
     let (raw_token, _, mut payload) = load_session_record(&state, &jar)
         .await?
@@ -141,10 +149,31 @@ async fn storage_callback(
     jar: CookieJar,
 ) -> Result<impl IntoResponse, AppError> {
     if let Some(err) = query.error {
-        let desc = query.error_description.unwrap_or_default();
-        return Err(AppError::Unauthorized(format!(
-            "Cloud storage authorization denied: {err} {desc}"
-        )));
+        tracing::warn!(
+            provider = %provider_raw,
+            error = %err,
+            description = ?query.error_description,
+            "Storage OAuth callback returned error"
+        );
+        let mut updated_jar = jar;
+        if let Ok(Some((raw_token, _, mut payload))) =
+            load_session_record(&state, &updated_jar).await
+            && payload.pending_storage.take().is_some()
+            && let Ok((_, cookie)) =
+                upsert_session(&state, Some(raw_token), Some(auth.user.id), payload).await
+        {
+            updated_jar = updated_jar.add(cookie);
+        }
+
+        let code = if err == "access_denied" {
+            "cancelled"
+        } else {
+            err.as_str()
+        };
+        let encoded: String = url::form_urlencoded::byte_serialize(code.as_bytes()).collect();
+        let base = state.config.frontend_url.trim_end_matches('/');
+        let target = format!("{base}/#/gallery?storageError={encoded}");
+        return Ok((updated_jar, Redirect::temporary(&target)));
     }
 
     let provider = StorageProviderKind::parse(&provider_raw)?;

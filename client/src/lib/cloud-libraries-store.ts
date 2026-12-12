@@ -11,7 +11,7 @@ import {
   RemoteConflictError,
   type CloudLibrary,
 } from './api-client';
-import { currentUser } from './auth-store';
+import { currentUser, isOnline } from './auth-store';
 import { dbGetAllCloudLibraries, dbReplaceCloudLibraries, LOCAL_LIBRARY_ID } from './db';
 import { extractSongArtist, extractSongTitle } from './template-processor';
 import {
@@ -60,6 +60,24 @@ export const [resolvingConflict, setResolvingConflict] = createSignal<boolean>(f
 export const [cloudSyncError, setCloudSyncError] = createSignal<string | null>(null, {
   name: 'cloud_sync_error_signal',
 });
+
+export const [cloudModalOpen, setCloudModalOpen] = createSignal<boolean>(false, {
+  name: 'cloud_modal_open_signal',
+});
+
+export const [cloudModalInitialConnectionId, setCloudModalInitialConnectionId] = createSignal<
+  string | null
+>(null, { name: 'cloud_modal_initial_conn_id_signal' });
+
+export function openCloudLibraryModal(initialConnectionId: string | null = null): void {
+  setCloudModalInitialConnectionId(initialConnectionId);
+  setCloudModalOpen(true);
+}
+
+export function closeCloudLibraryModal(): void {
+  setCloudModalOpen(false);
+  setCloudModalInitialConnectionId(null);
+}
 
 if (typeof window !== 'undefined') {
   dbGetAllCloudLibraries()
@@ -263,6 +281,10 @@ export async function pushCloudTemplate(
 ): Promise<SavedTemplate | null> {
   const libraryId = getTemplateLibraryId(template);
   if (libraryId === LOCAL_LIBRARY_ID) return template;
+  if (!isOnline()) {
+    patchTemplateRecord(template.id, { syncStatus: 'pending_push' });
+    return null;
+  }
 
   setLibrarySyncing(libraryId, true);
   setCloudSyncError(null);

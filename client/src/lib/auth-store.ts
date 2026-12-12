@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js';
+import { createMemo, createSignal } from 'solid-js';
 import {
   apiDeleteStorageConnection,
   apiGetMe,
@@ -22,8 +22,17 @@ export const [authLoading, setAuthLoading] = createSignal<boolean>(false, {
   name: 'auth_loading',
 });
 
+export const [isOnline, setIsOnline] = createSignal<boolean>(
+  typeof navigator !== 'undefined' ? navigator.onLine : true,
+  { name: 'network_is_online' },
+);
+
 export const [backendAvailable, setBackendAvailable] = createSignal<boolean>(true, {
   name: 'auth_backend_available',
+});
+
+export const isCloudAvailable = createMemo(() => isOnline() && backendAvailable(), {
+  name: 'cloud_is_available',
 });
 
 export const [storageConnections, setStorageConnections] = createSignal<StorageConnection[]>([], {
@@ -32,6 +41,9 @@ export const [storageConnections, setStorageConnections] = createSignal<StorageC
 
 export async function refreshAuth(): Promise<AuthUser | null> {
   if (typeof window === 'undefined') return null;
+  if (!isOnline()) {
+    return currentUser();
+  }
   setAuthLoading(true);
   try {
     const me = await apiGetMe();

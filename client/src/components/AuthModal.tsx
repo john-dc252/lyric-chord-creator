@@ -1,6 +1,6 @@
 import { Show } from 'solid-js';
 import { getOidcLoginUrl } from '../lib/api-client';
-import { backendAvailable, configuredProviders } from '../lib/auth-store';
+import { configuredProviders, isCloudAvailable, isOnline } from '../lib/auth-store';
 
 interface AuthModalProps {
   onClose: () => void;
@@ -60,12 +60,13 @@ export default function AuthModal(props: AuthModalProps) {
             files in the folders you choose.
           </p>
 
-          <Show when={!backendAvailable()}>
+          <Show when={!isCloudAvailable()}>
             <div class="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <span class="i-lucide-wifi-off w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                The sync server is currently unreachable. Your Local Library continues working
-                completely offline.
+                {!isOnline()
+                  ? 'You are currently offline. Cloud sign-in is unavailable, while your Local Library continues working offline.'
+                  : 'The sync server is currently unreachable. Your Local Library continues working completely offline.'}
               </span>
             </div>
           </Show>
@@ -73,7 +74,7 @@ export default function AuthModal(props: AuthModalProps) {
           <div class="flex flex-col gap-3">
             <button
               type="button"
-              disabled={!backendAvailable() || !configuredProviders().google}
+              disabled={!isCloudAvailable() || !configuredProviders().google}
               onClick={() => handleSignIn('google')}
               class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -88,7 +89,7 @@ export default function AuthModal(props: AuthModalProps) {
 
             <button
               type="button"
-              disabled={!backendAvailable() || !configuredProviders().microsoft}
+              disabled={!isCloudAvailable() || !configuredProviders().microsoft}
               onClick={() => handleSignIn('microsoft')}
               class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >

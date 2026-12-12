@@ -26,6 +26,7 @@ import {
   unmountCloudLibrary,
 } from '../lib/cloud-libraries-store';
 import { apiGetGooglePickerToken } from '../lib/api-client';
+import { isCloudAvailable, isOnline } from '../lib/auth-store';
 import { pickGoogleDriveExistingFiles } from '../lib/google-picker';
 import { ChordGuidePages, extractSongsMetadata } from '../lib/template-processor';
 
@@ -323,6 +324,12 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
                       </span>
                     )}
                   </Show>
+                  <Show when={!isLocal() && !isCloudAvailable()}>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                      <span class="i-lucide-wifi-off w-3 h-3" aria-hidden="true" />
+                      <span>{!isOnline() ? 'Offline' : 'Unavailable'}</span>
+                    </span>
+                  </Show>
                 </div>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                   <Show
@@ -344,9 +351,10 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
             <Show when={!isLocal()}>
               <button
                 type="button"
-                disabled={isLibrarySyncing(props.libraryId)}
+                disabled={!isCloudAvailable() || isLibrarySyncing(props.libraryId)}
                 onClick={() => void handleSyncNow()}
-                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 shadow-xs transition-colors"
+                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors"
+                title={isCloudAvailable() ? 'Sync with cloud folder' : 'Unavailable offline'}
               >
                 <span
                   class={[
@@ -362,9 +370,10 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
             <Show when={cloudLibrary()?.provider === 'google_drive'}>
               <button
                 type="button"
+                disabled={!isCloudAvailable()}
                 onClick={() => void handleLinkExistingDriveFiles()}
-                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs transition-colors"
-                title="Grant drive.file access to existing .lcct.txt files in this Google Drive folder"
+                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors"
+                title={isCloudAvailable() ? 'Grant drive.file access to existing .lcct.txt files in this Google Drive folder' : 'Unavailable offline'}
               >
                 <span class="i-lucide-link w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                 <span>Link Existing Drive Files</span>
@@ -394,9 +403,10 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
             <Show when={!isLocal()}>
               <button
                 type="button"
+                disabled={!isCloudAvailable()}
                 onClick={() => setConfirmUnmount(true)}
-                class="p-2 text-xs rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
-                title="Unmount Cloud Library (keeps files in cloud storage)"
+                class="p-2 text-xs rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title={isCloudAvailable() ? 'Unmount Cloud Library (keeps files in cloud storage)' : 'Unavailable offline'}
                 aria-label="Unmount Cloud Library"
               >
                 <span class="i-lucide-unlink w-4 h-4" aria-hidden="true" />

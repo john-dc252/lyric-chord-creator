@@ -1,13 +1,20 @@
-import { createSignal, Show, For } from 'solid-js';
-import { useLinkState } from '@solidjs/router';
+import { createMemo, createSignal, Show, For } from 'solid-js';
+import { useLinkState, useNavigate } from '@solidjs/router';
 import { paths } from '../router';
 import {
   getTemplateLibraryId,
   localTemplates,
   savedTemplates,
 } from '../lib/templates-store';
-import { currentUser, signOut } from '../lib/auth-store';
-import { cloudLibraries, isLibrarySyncing } from '../lib/cloud-libraries-store';
+import { currentUser, isCloudAvailable, isOnline, signOut } from '../lib/auth-store';
+import {
+  cloudLibraries,
+  cloudModalInitialConnectionId,
+  cloudModalOpen,
+  closeCloudLibraryModal,
+  isLibrarySyncing,
+  openCloudLibraryModal,
+} from '../lib/cloud-libraries-store';
 import { theme, toggleTheme } from '../lib/theme';
 import {
   isSidebarCollapsed,
@@ -18,9 +25,18 @@ import AuthModal from './AuthModal';
 import CloudLibraryModal from './CloudLibraryModal';
 
 export default function Sidebar() {
+  const navigate = useNavigate();
   const aboutLink = useLinkState(() => '/about');
   const [showAuthModal, setShowAuthModal] = createSignal(false, { name: 'sidebar_show_auth' });
-  const [showCloudModal, setShowCloudModal] = createSignal(false, { name: 'sidebar_show_cloud' });
+
+  const libraryCounts = createMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tpl of savedTemplates()) {
+      const id = getTemplateLibraryId(tpl);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, { name: 'sidebar_library_counts' });
 
   const navItems = [
     {
@@ -71,12 +87,11 @@ export default function Sidebar() {
     if (!currentUser()) {
       setShowAuthModal(true);
     } else {
-      setShowCloudModal(true);
+      openCloudLibraryModal();
     }
   };
 
-  const countForLibrary = (libId: string) =>
-    savedTemplates().filter((t) => getTemplateLibraryId(t) === libId).length;
+  const countForLibrary = (libId: string) => libraryCounts().get(libId) ?? 0;
 
   return (
     <>
@@ -166,9 +181,10 @@ export default function Sidebar() {
                 </span>
                 <button
                   type="button"
+                  disabled={!isCloudAvailable()}
                   onClick={handleAddCloudLibraryClick}
-                  class="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  title="Add Cloud Library"
+                  class="p-0.5 rounded text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  title={isCloudAvailable() ? 'Add Cloud Library' : 'Unavailable offline'}
                   aria-label="Add Cloud Library"
                 >
                   <span class="i-lucide-plus w-3.5 h-3.5" aria-hidden="true" />
@@ -227,9 +243,10 @@ export default function Sidebar() {
 
             <button
               type="button"
+              disabled={!isCloudAvailable()}
               onClick={handleAddCloudLibraryClick}
-              class="w-full flex items-center justify-start px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-sky-600 dark:hover:text-sky-400 transition-colors overflow-hidden"
-              title="Add Cloud Library"
+              class="w-full flex items-center justify-start px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-sky-600 dark:hover:text-sky-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors overflow-hidden"
+              title={isCloudAvailable() ? 'Add Cloud Library' : 'Unavailable offline'}
             >
               <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                 <span class="i-lucide-folder-plus w-4 h-4" aria-hidden="true" />
@@ -256,12 +273,13 @@ export default function Sidebar() {
             fallback={
               <button
                 type="button"
+                disabled={!isCloudAvailable()}
                 onClick={() => {
                   closeMobileSidebar();
                   setShowAuthModal(true);
                 }}
-                class="w-full flex items-center justify-start px-2.5 py-2.5 rounded-lg text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/60 transition-colors overflow-hidden"
-                title="Sign In"
+                class="w-full flex items-center justify-start px-2.5 py-2.5 rounded-lg text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors overflow-hidden"
+                title={isCloudAvailable() ? 'Sign In' : !isOnline() ? 'Offline — Sign In unavailable' : 'Sync server unavailable'}
               >
                 <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                   <span class="i-lucide-log-in w-4 h-4" aria-hidden="true" />
@@ -304,9 +322,10 @@ export default function Sidebar() {
                 <Show when={!isSidebarCollapsed() || isMobileSidebarOpen()}>
                   <button
                     type="button"
+                    disabled={!isCloudAvailable()}
                     onClick={() => void signOut()}
-                    class="p-1 rounded text-slate-400 hover:text-rose-500 transition-colors shrink-0"
-                    title="Sign Out"
+                    class="p-1 rounded text-slate-400 hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+                    title={isCloudAvailable() ? 'Sign Out' : 'Unavailable offline'}
                     aria-label="Sign Out"
                   >
                     <span class="i-lucide-log-out w-3.5 h-3.5" aria-hidden="true" />
@@ -394,12 +413,13 @@ export default function Sidebar() {
         <AuthModal onClose={() => setShowAuthModal(false)} />
       </Show>
 
-      <Show when={showCloudModal()}>
+      <Show when={cloudModalOpen()}>
         <CloudLibraryModal
+          initialConnectionId={cloudModalInitialConnectionId()}
           onCreated={(lib) => {
-            window.location.href = `#/library/${lib.id}`;
+            navigate(`/library/${lib.id}`);
           }}
-          onClose={() => setShowCloudModal(false)}
+          onClose={closeCloudLibraryModal}
         />
       </Show>
     </>

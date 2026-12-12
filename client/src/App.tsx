@@ -1,12 +1,12 @@
 import {Title} from '@solidjs/meta';
-import {Loading, onSettled, Show} from 'solid-js';
+import {createEffect, Loading, onSettled, Show} from 'solid-js';
 import '@unocss/reset/tailwind.css';
 import 'virtual:uno.css';
 import {Router} from './router';
 import {useRegisterSW} from "virtual:pwa-register/solid";
 import AppLayout from './components/AppLayout';
 import UpdateAvailableModal from './components/UpdateAvailableModal';
-import {isUpdatePromptOpen, remindUpdateLater, setRegistration, showUpdatePrompt} from './lib/sw-update';
+import {isUpdatePromptOpen, registration, remindUpdateLater, setRegistration, showUpdatePrompt} from './lib/sw-update';
 import './App.css';
 
 const SERVICE_WORKER_UPDATE_INTERVAL_MILLIS = 60 * 60 * 1000;
@@ -15,23 +15,50 @@ export default function App() {
   const {updateServiceWorker} = useRegisterSW({
     immediate: true,
     onNeedRefresh: showUpdatePrompt,
-    onRegisteredSW(_swScriptUrl, registration) {
+    onRegisteredSW(_swScriptUrl, reg) {
       console.log('@Lyric-Chord Creator - Service Worker Registered');
 
-      if (!registration) {
+      if (!reg) {
         return;
       }
-      setRegistration(registration);
-
-      setInterval(() => {
-        registration.update().then();
-      }, SERVICE_WORKER_UPDATE_INTERVAL_MILLIS);
+      setRegistration(reg);
     },
 
     onRegisterError(error) {
       console.error('@Lyric-Chord Creator - Service worker registration error', error);
     },
   });
+
+  createEffect(
+    () => registration(),
+    (reg) => {
+      if (!reg || typeof document === 'undefined') return;
+
+      if (reg.waiting) {
+        showUpdatePrompt();
+      }
+
+      const triggerUpdate = () => {
+        reg.update().catch(() => {});
+      };
+
+      triggerUpdate();
+
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          triggerUpdate();
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      const intervalId = setInterval(triggerUpdate, SERVICE_WORKER_UPDATE_INTERVAL_MILLIS);
+
+      return () => {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        clearInterval(intervalId);
+      };
+    },
+  );
 
   onSettled(() => {
     if (typeof window === 'undefined') return;

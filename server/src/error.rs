@@ -56,88 +56,109 @@ struct ErrorBody {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
-            AppError::Unauthorized(msg) => (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "UNAUTHORIZED",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
-            AppError::Forbidden(msg) => (
-                StatusCode::FORBIDDEN,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "FORBIDDEN",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
-            AppError::BadRequest(msg) => (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "BAD_REQUEST",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
-            AppError::NotFound(msg) => (
-                StatusCode::NOT_FOUND,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "NOT_FOUND",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
+            AppError::Unauthorized(msg) => {
+                tracing::warn!(code = "UNAUTHORIZED", error = %msg, "Unauthorized request");
+                (
+                    StatusCode::UNAUTHORIZED,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "UNAUTHORIZED",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
+            AppError::Forbidden(msg) => {
+                tracing::warn!(code = "FORBIDDEN", error = %msg, "Forbidden request");
+                (
+                    StatusCode::FORBIDDEN,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "FORBIDDEN",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
+            AppError::BadRequest(msg) => {
+                tracing::warn!(code = "BAD_REQUEST", error = %msg, "Bad request");
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "BAD_REQUEST",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
+            AppError::NotFound(msg) => {
+                tracing::debug!(code = "NOT_FOUND", error = %msg, "Resource not found");
+                (
+                    StatusCode::NOT_FOUND,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "NOT_FOUND",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
             AppError::Conflict {
                 message,
                 remote_etag,
                 remote_updated_at,
                 remote_content,
-            } => (
-                StatusCode::PRECONDITION_FAILED,
-                Json(ErrorBody {
-                    error: message,
-                    code: "REMOTE_CONFLICT",
-                    remote_etag,
-                    remote_updated_at,
-                    remote_content,
-                }),
-            )
-                .into_response(),
-            AppError::ProviderNotConfigured(msg) => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "PROVIDER_NOT_CONFIGURED",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
-            AppError::Upstream(msg) => (
-                StatusCode::BAD_GATEWAY,
-                Json(ErrorBody {
-                    error: msg,
-                    code: "UPSTREAM_ERROR",
-                    remote_etag: None,
-                    remote_updated_at: None,
-                    remote_content: None,
-                }),
-            )
-                .into_response(),
+            } => {
+                tracing::warn!(code = "REMOTE_CONFLICT", error = %message, "Remote template conflict");
+                (
+                    StatusCode::PRECONDITION_FAILED,
+                    Json(ErrorBody {
+                        error: message,
+                        code: "REMOTE_CONFLICT",
+                        remote_etag,
+                        remote_updated_at,
+                        remote_content,
+                    }),
+                )
+                    .into_response()
+            }
+            AppError::ProviderNotConfigured(msg) => {
+                tracing::error!(code = "PROVIDER_NOT_CONFIGURED", error = %msg, "OAuth provider not configured");
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "PROVIDER_NOT_CONFIGURED",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
+            AppError::Upstream(msg) => {
+                tracing::error!(code = "UPSTREAM_ERROR", error = %msg, "Upstream provider error");
+                (
+                    StatusCode::BAD_GATEWAY,
+                    Json(ErrorBody {
+                        error: msg,
+                        code: "UPSTREAM_ERROR",
+                        remote_etag: None,
+                        remote_updated_at: None,
+                        remote_content: None,
+                    }),
+                )
+                    .into_response()
+            }
             AppError::Database(err) => {
                 tracing::error!(error = %err, "Database error");
                 (

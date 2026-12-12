@@ -1,8 +1,9 @@
 use chrono::Utc;
 use openidconnect::{
-    AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl, Nonce,
-    OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
-    core::{CoreClient, CoreProviderMetadata, CoreResponseType},
+    AuthType, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl,
+    Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+    TokenResponse,
+    core::{CoreClient, CoreJsonWebKeySet, CoreProviderMetadata, CoreResponseType},
 };
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use uuid::Uuid;
@@ -93,14 +94,44 @@ async fn discover_provider(
                     "Microsoft OIDC is not configured (set MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET)".to_string(),
                 )
             })?;
-            let issuer = IssuerUrl::new(format!(
-                "https://login.microsoftonline.com/{}/v2.0",
+            let discovery_url = format!(
+                "https://login.microsoftonline.com/{}/v2.0/.well-known/openid-configuration",
                 cfg.tenant
-            ))
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-            let metadata = CoreProviderMetadata::discover_async(issuer, &http)
+            );
+            let mut raw_meta: serde_json::Value = state
+                .http
+                .get(&discovery_url)
+                .send()
                 .await
-                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?;
+                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?
+                .error_for_status()
+                .map_err(|e| AppError::Upstream(format!("Microsoft OIDC discovery failed: {e}")))?
+                .json()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Invalid Microsoft OIDC discovery JSON: {e}")))?;
+
+            // Microsoft's /common/v2.0 endpoint returns `https://login.microsoftonline.com/{tenantid}/v2.0`
+            if let Some(iss) = raw_meta.get("issuer").and_then(|v| v.as_str()) {
+                let normalized = iss.replace("{tenantid}", &cfg.tenant);
+                raw_meta["issuer"] = serde_json::Value::String(normalized);
+            }
+
+            let metadata: CoreProviderMetadata = serde_json::from_value(raw_meta)
+                .map_err(|e| AppError::Upstream(format!("Failed to parse Microsoft OIDC metadata: {e}")))?;
+
+            let jwks: CoreJsonWebKeySet = state
+                .http
+                .get(metadata.jwks_uri().as_str())
+                .send()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Microsoft JWKS fetch failed: {e}")))?
+                .error_for_status()
+                .map_err(|e| AppError::Upstream(format!("Microsoft JWKS fetch failed: {e}")))?
+                .json()
+                .await
+                .map_err(|e| AppError::Upstream(format!("Invalid Microsoft JWKS JSON: {e}")))?;
+
+            let metadata = metadata.set_jwks(jwks);
             Ok((
                 metadata,
                 cfg.client_id.clone(),
@@ -118,15 +149,19 @@ pub async fn start_oidc_login(
     let (metadata, client_id, client_secret, redirect_uri) =
         discover_provider(state, provider).await?;
 
-    let client = CoreClient::from_provider_metadata(
+    let mut client = CoreClient::from_provider_metadata(
         metadata,
         ClientId::new(client_id),
         Some(ClientSecret::new(client_secret)),
     )
     .set_redirect_uri(RedirectUrl::new(redirect_uri).map_err(|e| AppError::Internal(e.to_string()))?);
 
+    if provider == OidcProvider::Microsoft {
+        client = client.set_auth_type(AuthType::RequestBody);
+    }
+
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let (auth_url, csrf_state, nonce) = client
+    let mut auth_req = client
         .authorize_url(
             AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
             CsrfToken::new_random,
@@ -134,8 +169,14 @@ pub async fn start_oidc_login(
         )
         .add_scope(Scope::new("email".to_string()))
         .add_scope(Scope::new("profile".to_string()))
-        .set_pkce_challenge(pkce_challenge)
-        .url();
+        .set_pkce_challenge(pkce_challenge);
+
+    if provider == OidcProvider::Microsoft {
+        // Entra ID v2.0 requires a resource scope (User.Read) to include `access_token` in the token response.
+        auth_req = auth_req.add_scope(Scope::new("User.Read".to_string()));
+    }
+
+    let (auth_url, csrf_state, nonce) = auth_req.url();
 
     Ok(OidcStartResult {
         authorization_url: auth_url.to_string(),
@@ -156,12 +197,16 @@ pub async fn complete_oidc_login(
         discover_provider(state, provider).await?;
     let http = oidc_http_client()?;
 
-    let client = CoreClient::from_provider_metadata(
+    let mut client = CoreClient::from_provider_metadata(
         metadata,
         ClientId::new(client_id),
         Some(ClientSecret::new(client_secret)),
     )
     .set_redirect_uri(RedirectUrl::new(redirect_uri).map_err(|e| AppError::Internal(e.to_string()))?);
+
+    if provider == OidcProvider::Microsoft {
+        client = client.set_auth_type(AuthType::RequestBody);
+    }
 
     let token_response = client
         .exchange_code(AuthorizationCode::new(code))

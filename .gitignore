@@ -1,6 +1,7 @@
 dist
 client/dist
 client/dev-dist
+landing/dist
 dev-dist
 server/target
 .wrangler

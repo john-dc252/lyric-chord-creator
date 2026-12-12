@@ -12,6 +12,9 @@
     "serve": "pnpm --filter ./client serve",
     "test": "pnpm --filter ./client test",
     "lint": "pnpm --filter ./client lint",
-    "screenshots": "pnpm --filter ./client screenshots"
+    "screenshots": "pnpm --filter ./client screenshots",
+    "dev:landing": "pnpm --filter ./landing dev",
+    "build:landing": "pnpm --filter ./landing build",
+    "serve:landing": "pnpm --filter ./landing serve"
   }
 }

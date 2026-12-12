@@ -191,7 +191,9 @@ pub async fn complete_oidc_login(
         ClientId::new(client_id),
         Some(ClientSecret::new(client_secret)),
     )
-    .set_redirect_uri(RedirectUrl::new(redirect_uri).map_err(|e| AppError::Internal(e.to_string()))?);
+    .set_redirect_uri(RedirectUrl::new(redirect_uri).map_err(|e| AppError::Internal(e.to_string()))?)
+    // Send credentials in the POST body (as the working storage flow does), not HTTP Basic.
+    .set_auth_type(openidconnect::AuthType::RequestBody);
 
     let token_response = client
         .exchange_code(AuthorizationCode::new(code))

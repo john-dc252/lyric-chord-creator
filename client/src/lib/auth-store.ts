@@ -44,8 +44,9 @@ export async function refreshAuth(): Promise<AuthUser | null> {
     }
     setStorageConnections([]);
     return null;
-  } catch {
+  } catch (err) {
     // Graceful offline / static-only fallback: Local Library continues working normally
+    console.warn('[auth] Failed to reach sync server:', err);
     setBackendAvailable(false);
     return currentUser();
   } finally {

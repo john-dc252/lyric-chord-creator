@@ -1,6 +1,27 @@
-export const API_BASE_URL = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api'
-).replace(/\/$/, '');
+function resolveApiBaseUrl(): string {
+  if (import.meta.env.DEV) {
+    return '/api';
+  }
+
+  const trimmed = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
+    .trim()
+    .replace(/\/$/, '');
+
+  if (!trimmed) {
+    console.warn(
+      '[api] VITE_API_BASE_URL is not set for this production build; falling back to /api.',
+    );
+    return '/api';
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  return `https://${trimmed.replace(/^\/+/, '')}`;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export interface AuthUser {
   id: string;

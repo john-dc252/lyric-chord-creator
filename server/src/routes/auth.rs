@@ -2,20 +2,25 @@ use axum::{
     Json, Router,
     extract::{Path, Query, State},
     response::{IntoResponse, Redirect},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use axum_extra::extract::cookie::CookieJar;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
     auth::{
-        oidc::{OidcProvider, complete_oidc_login, start_oidc_login, upsert_oidc_user},
+        oidc::{
+            LinkIdentityOutcome, OidcProvider, complete_oidc_login, link_oidc_identity,
+            start_oidc_login, upsert_oidc_user,
+        },
         session::{
             AuthUser, PendingOidcState, SessionPayload, destroy_session, load_session_record,
             upsert_session,
         },
     },
+    entities::oidc_identity,
     error::AppError,
     state::AppState,
 };
@@ -24,8 +29,16 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/auth/me", get(get_me))
         .route("/auth/logout", post(logout))
+        .route("/auth/identities/{provider}", delete(unlink_identity))
         .route("/auth/oidc/{provider}/login", get(oidc_login))
         .route("/auth/oidc/{provider}/callback", get(oidc_callback))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LinkedIdentityDto {
+    provider: String,
+    email: String,
 }
 
 #[derive(Serialize)]
@@ -33,6 +46,7 @@ pub fn router() -> Router<AppState> {
 struct AuthMeResponse {
     authenticated: bool,
     user: Option<UserDto>,
+    linked_identities: Vec<LinkedIdentityDto>,
     providers: ConfiguredProvidersDto,
 }
 
@@ -62,22 +76,76 @@ async fn get_me(
     };
 
     match auth {
-        Ok(auth_user) => Json(AuthMeResponse {
-            authenticated: true,
-            user: Some(UserDto {
-                id: auth_user.user.id,
-                email: auth_user.user.email,
-                display_name: auth_user.user.display_name,
-                avatar_url: auth_user.user.avatar_url,
-            }),
-            providers,
-        }),
+        Ok(auth_user) => {
+            let identities = oidc_identity::Entity::find()
+                .filter(oidc_identity::Column::UserId.eq(auth_user.user.id))
+                .order_by_asc(oidc_identity::Column::CreatedAt)
+                .all(&state.db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| LinkedIdentityDto {
+                    provider: id.provider,
+                    email: id.email,
+                })
+                .collect();
+
+            Json(AuthMeResponse {
+                authenticated: true,
+                user: Some(UserDto {
+                    id: auth_user.user.id,
+                    email: auth_user.user.email,
+                    display_name: auth_user.user.display_name,
+                    avatar_url: auth_user.user.avatar_url,
+                }),
+                linked_identities: identities,
+                providers,
+            })
+        }
         Err(_) => Json(AuthMeResponse {
             authenticated: false,
             user: None,
+            linked_identities: Vec::new(),
             providers,
         }),
     }
+}
+
+async fn unlink_identity(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(provider_raw): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let provider = OidcProvider::parse(&provider_raw)?;
+    let identities = oidc_identity::Entity::find()
+        .filter(oidc_identity::Column::UserId.eq(auth.user.id))
+        .all(&state.db)
+        .await?;
+
+    let matching: Vec<_> = identities
+        .iter()
+        .filter(|i| i.provider == provider.as_str())
+        .collect();
+
+    if matching.is_empty() {
+        return Err(AppError::NotFound(
+            "Sign-in method is not linked to this account".to_string(),
+        ));
+    }
+
+    if identities.len() <= matching.len() {
+        return Err(AppError::BadRequest(
+            "You must keep at least one sign-in method linked to your account".to_string(),
+        ));
+    }
+
+    for item in matching {
+        oidc_identity::Entity::delete_by_id(item.id)
+            .exec(&state.db)
+            .await?;
+    }
+
+    Ok(Json(serde_json::json!({ "ok": true })))
 }
 
 async fn logout(State(state): State<AppState>, jar: CookieJar) -> Result<impl IntoResponse, AppError> {
@@ -89,6 +157,7 @@ async fn logout(State(state): State<AppState>, jar: CookieJar) -> Result<impl In
 #[serde(rename_all = "camelCase")]
 struct LoginQuery {
     return_to: Option<String>,
+    mode: Option<String>,
 }
 
 async fn oidc_login(
@@ -117,12 +186,22 @@ async fn oidc_login(
         None => (None, None, SessionPayload::default()),
     };
 
+    let link_user_id = if query.mode.as_deref() == Some("link") {
+        let uid = existing_user_id.ok_or_else(|| {
+            AppError::Unauthorized("Sign in first before linking another account".to_string())
+        })?;
+        Some(uid)
+    } else {
+        None
+    };
+
     payload.pending_oidc = Some(PendingOidcState {
         provider: provider.as_str().to_string(),
         state: start.state,
         nonce: start.nonce,
         pkce_verifier: start.pkce_verifier,
         return_to: query.return_to,
+        link_user_id,
     });
 
     let (_, cookie) = upsert_session(&state, existing_token, existing_user_id, payload).await?;
@@ -206,6 +285,23 @@ async fn oidc_callback(
         pending.nonce,
     )
     .await?;
+
+    if let Some(target_user_id) = pending.link_user_id {
+        let outcome = link_oidc_identity(&state, target_user_id, provider, verified).await?;
+        let (_, cookie) =
+            upsert_session(&state, Some(raw_token), Some(target_user_id), payload).await?;
+        let base_target =
+            build_frontend_redirect(&state.config.frontend_url, pending.return_to.as_deref());
+        let target = match outcome {
+            LinkIdentityOutcome::Linked => {
+                append_hash_query(&base_target, "linked", provider.as_str())
+            }
+            LinkIdentityOutcome::AlreadyLinkedToOtherUser => {
+                append_hash_query(&base_target, "authError", "already_linked")
+            }
+        };
+        return Ok((jar.add(cookie), Redirect::temporary(&target)));
+    }
 
     let user_model = upsert_oidc_user(&state, provider, verified).await?;
     let (_, cookie) = upsert_session(&state, Some(raw_token), Some(user_model.id), payload).await?;

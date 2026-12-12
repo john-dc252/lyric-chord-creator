@@ -22,12 +22,16 @@ import {
   closeMobileSidebar,
 } from '../lib/sidebar-state';
 import AuthModal from './AuthModal';
+import AccountModal from './AccountModal';
 import CloudLibraryModal from './CloudLibraryModal';
 
 export default function Sidebar() {
   const navigate = useNavigate();
   const aboutLink = useLinkState(() => '/about');
   const [showAuthModal, setShowAuthModal] = createSignal(false, { name: 'sidebar_show_auth' });
+  const [showAccountModal, setShowAccountModal] = createSignal(false, {
+    name: 'sidebar_show_account',
+  });
 
   const libraryCounts = createMemo(() => {
     const counts = new Map<string, number>();
@@ -299,7 +303,15 @@ export default function Sidebar() {
           >
             {(user) => (
               <div class="flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 overflow-hidden">
-                <div class="flex items-center min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileSidebar();
+                    setShowAccountModal(true);
+                  }}
+                  class="flex items-center min-w-0 flex-1 text-left hover:opacity-85 transition-opacity"
+                  title="Account Settings & Linked Sign-In Methods"
+                >
                   <div class="w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                     {user().displayName.charAt(0).toUpperCase()}
                   </div>
@@ -318,7 +330,7 @@ export default function Sidebar() {
                       {user().email}
                     </div>
                   </div>
-                </div>
+                </button>
                 <Show when={!isSidebarCollapsed() || isMobileSidebarOpen()}>
                   <button
                     type="button"
@@ -411,6 +423,10 @@ export default function Sidebar() {
 
       <Show when={showAuthModal()}>
         <AuthModal onClose={() => setShowAuthModal(false)} />
+      </Show>
+
+      <Show when={showAccountModal()}>
+        <AccountModal onClose={() => setShowAccountModal(false)} />
       </Show>
 
       <Show when={cloudModalOpen()}>

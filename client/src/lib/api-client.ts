@@ -35,9 +35,15 @@ export interface ConfiguredProviders {
   microsoft: boolean;
 }
 
+export interface LinkedIdentity {
+  provider: 'google' | 'microsoft';
+  email: string;
+}
+
 export interface AuthMeResponse {
   authenticated: boolean;
   user: AuthUser | null;
+  linkedIdentities?: LinkedIdentity[];
   providers: ConfiguredProviders;
 }
 
@@ -171,6 +177,18 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 export function getOidcLoginUrl(provider: 'google' | 'microsoft', returnTo?: string): string {
   const params = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
   return `${API_BASE_URL}/auth/oidc/${provider}/login${params}`;
+}
+
+export function getOidcLinkUrl(provider: 'google' | 'microsoft', returnTo?: string): string {
+  const qs = new URLSearchParams({ mode: 'link' });
+  if (returnTo) qs.set('returnTo', returnTo);
+  return `${API_BASE_URL}/auth/oidc/${provider}/login?${qs.toString()}`;
+}
+
+export function apiUnlinkIdentity(provider: 'google' | 'microsoft'): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/auth/identities/${encodeURIComponent(provider)}`, {
+    method: 'DELETE',
+  });
 }
 
 export function getStorageConnectUrl(provider: CloudProvider, returnTo?: string): string {

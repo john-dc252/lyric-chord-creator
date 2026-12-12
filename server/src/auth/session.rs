@@ -30,6 +30,8 @@ pub struct PendingOidcState {
     pub nonce: String,
     pub pkce_verifier: String,
     pub return_to: Option<String>,
+    #[serde(default)]
+    pub link_user_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

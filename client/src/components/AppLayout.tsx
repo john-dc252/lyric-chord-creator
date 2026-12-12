@@ -18,6 +18,9 @@ function formatOAuthNotice(kind: 'auth' | 'storage', code: string): string {
       ? 'This sign-in option is currently unavailable.'
       : 'This cloud storage option is currently unavailable.';
   }
+  if (code === 'already_linked') {
+    return 'That account is already linked to another Lyric-Chord Creator profile.';
+  }
   return kind === 'auth'
     ? 'Unable to sign in right now. Please try again.'
     : 'Unable to connect cloud storage right now. Please try again.';
@@ -26,6 +29,7 @@ function formatOAuthNotice(kind: 'auth' | 'storage', code: string): string {
 export default function AppLayout(props: ParentProps) {
   const [searchParams, setSearchParams] = useSearchParams<{
     connected?: string;
+    linked?: string;
     authError?: string;
     storageError?: string;
   }>();
@@ -81,6 +85,21 @@ export default function AppLayout(props: ParentProps) {
           openCloudLibraryModal(connectedId);
         }
       });
+    },
+  );
+
+  createEffect(
+    () => {
+      const rawLinked = searchParams.linked;
+      return Array.isArray(rawLinked) ? rawLinked[0] : rawLinked;
+    },
+    (provider) => {
+      if (!provider) return;
+      setSearchParams({ linked: undefined }, { replace: true });
+      const label = provider === 'google' ? 'Google' : provider === 'microsoft' ? 'Microsoft' : provider;
+      setOauthNotice(`${label} account linked for sign-in.`);
+      const timer = setTimeout(() => setOauthNotice(null), 5000);
+      return () => clearTimeout(timer);
     },
   );
 

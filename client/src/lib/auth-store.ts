@@ -4,8 +4,10 @@ import {
   apiGetMe,
   apiListStorageConnections,
   apiLogout,
+  apiUnlinkIdentity,
   type AuthUser,
   type ConfiguredProviders,
+  type LinkedIdentity,
   type StorageConnection,
 } from './api-client';
 
@@ -39,6 +41,10 @@ export const [storageConnections, setStorageConnections] = createSignal<StorageC
   name: 'storage_connections',
 });
 
+export const [linkedIdentities, setLinkedIdentities] = createSignal<LinkedIdentity[]>([], {
+  name: 'auth_linked_identities',
+});
+
 export async function refreshAuth(): Promise<AuthUser | null> {
   if (typeof window === 'undefined') return null;
   if (!isOnline()) {
@@ -50,6 +56,7 @@ export async function refreshAuth(): Promise<AuthUser | null> {
     setBackendAvailable(true);
     setConfiguredProviders(me.providers);
     setCurrentUser(me.authenticated ? me.user : null);
+    setLinkedIdentities(me.authenticated ? (me.linkedIdentities ?? []) : []);
     if (me.authenticated && me.user) {
       await refreshStorageConnections();
       return me.user;
@@ -85,6 +92,11 @@ export async function disconnectStorageConnection(id: string): Promise<void> {
   setStorageConnections((prev) => prev.filter((c) => c.id !== id));
 }
 
+export async function unlinkIdentity(provider: 'google' | 'microsoft'): Promise<void> {
+  await apiUnlinkIdentity(provider);
+  setLinkedIdentities((prev) => prev.filter((id) => id.provider !== provider));
+}
+
 export async function signOut(): Promise<void> {
   try {
     await apiLogout();
@@ -92,5 +104,6 @@ export async function signOut(): Promise<void> {
     // ignore offline logout failure
   }
   setCurrentUser(null);
+  setLinkedIdentities([]);
   setStorageConnections([]);
 }

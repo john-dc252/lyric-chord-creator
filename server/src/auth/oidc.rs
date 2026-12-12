@@ -5,7 +5,10 @@ use openidconnect::{
     TokenResponse,
     core::{CoreClient, CoreJsonWebKeySet, CoreProviderMetadata, CoreResponseType},
 };
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, ExprTrait, QueryFilter, Set,
+    sea_query::{Expr, Func},
+};
 use uuid::Uuid;
 
 use crate::{
@@ -267,12 +270,54 @@ pub async fn complete_oidc_login(
     })
 }
 
+pub enum LinkIdentityOutcome {
+    Linked,
+    AlreadyLinkedToOtherUser,
+}
+
+pub async fn link_oidc_identity(
+    state: &AppState,
+    user_id: Uuid,
+    provider: OidcProvider,
+    verified: VerifiedOidcUser,
+) -> Result<LinkIdentityOutcome, AppError> {
+    let now = Utc::now().fixed_offset();
+    let normalized_email = verified.email.trim().to_ascii_lowercase();
+
+    if let Some(existing) = oidc_identity::Entity::find()
+        .filter(oidc_identity::Column::Provider.eq(provider.as_str()))
+        .filter(oidc_identity::Column::Subject.eq(&verified.subject))
+        .one(&state.db)
+        .await?
+    {
+        if existing.user_id != user_id {
+            return Ok(LinkIdentityOutcome::AlreadyLinkedToOtherUser);
+        }
+        let mut active: oidc_identity::ActiveModel = existing.into();
+        active.email = Set(normalized_email);
+        active.update(&state.db).await?;
+        return Ok(LinkIdentityOutcome::Linked);
+    }
+
+    let identity = oidc_identity::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        user_id: Set(user_id),
+        provider: Set(provider.as_str().to_string()),
+        subject: Set(verified.subject),
+        email: Set(normalized_email),
+        created_at: Set(now),
+    };
+    identity.insert(&state.db).await?;
+    Ok(LinkIdentityOutcome::Linked)
+}
+
 pub async fn upsert_oidc_user(
     state: &AppState,
     provider: OidcProvider,
     verified: VerifiedOidcUser,
 ) -> Result<user::Model, AppError> {
     let now = Utc::now().fixed_offset();
+    let normalized_email = verified.email.trim().to_ascii_lowercase();
 
     if let Some(identity) = oidc_identity::Entity::find()
         .filter(oidc_identity::Column::Provider.eq(provider.as_str()))
@@ -290,9 +335,12 @@ pub async fn upsert_oidc_user(
         return Ok(active.update(&state.db).await?);
     }
 
-    // Reuse existing user if same email already signed in via another OIDC provider
+    // Reuse existing user if same email (case-insensitive) already signed in via another OIDC provider
     let user_model = if let Some(existing) = user::Entity::find()
-        .filter(user::Column::Email.eq(&verified.email))
+        .filter(ExprTrait::eq(
+            Expr::expr(Func::lower(Expr::col(user::Column::Email))),
+            normalized_email.as_str(),
+        ))
         .one(&state.db)
         .await?
     {
@@ -306,7 +354,7 @@ pub async fn upsert_oidc_user(
     } else {
         let new_user = user::ActiveModel {
             id: Set(Uuid::new_v4()),
-            email: Set(verified.email.clone()),
+            email: Set(normalized_email.clone()),
             display_name: Set(verified.display_name),
             avatar_url: Set(verified.avatar_url),
             created_at: Set(now),
@@ -320,7 +368,7 @@ pub async fn upsert_oidc_user(
         user_id: Set(user_model.id),
         provider: Set(provider.as_str().to_string()),
         subject: Set(verified.subject),
-        email: Set(verified.email),
+        email: Set(normalized_email),
         created_at: Set(now),
     };
     identity.insert(&state.db).await?;

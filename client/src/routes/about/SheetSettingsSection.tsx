@@ -14,7 +14,7 @@ export function SheetSettingsSection(props: SheetSettingsSectionProps) {
         <span>Sheet Settings</span>
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-        Page layout and transposition controls live in the preview toolbar, independent of template text.
+        Adjust paper size, columns, and key transposition from the preview toolbar without changing your saved song text.
       </p>
 
       <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
@@ -31,16 +31,16 @@ export function SheetSettingsSection(props: SheetSettingsSectionProps) {
                 Key Transposition
               </td>
               <td class="py-3 px-4 sm:px-6 leading-relaxed">
-                Shift chords up or down (±11 semitones) for preview and print without modifying the template.
+                Shift chords up or down (±11 half-steps) for preview and printing without changing your saved song.
               </td>
             </tr>
             <tr>
               <td class="py-3 px-4 sm:px-6 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                Orientation & Columns
+                Orientation &amp; Columns
               </td>
               <td class="py-3 px-4 sm:px-6 leading-relaxed">
-                Portrait takes 1–2 columns, landscape up to 4. Switching back to portrait clamps a wider layout down
-                automatically.
+                Portrait supports 1–2 columns and landscape up to 4. Columns balance automatically on each page, while
+                new pages are added manually with <code class="font-mono">@page_break</code>.
               </td>
             </tr>
             <tr>

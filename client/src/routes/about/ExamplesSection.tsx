@@ -15,9 +15,9 @@ interface ExampleSnippet {
 
 const EXAMPLES: ExampleSnippet[] = [
   {
-    title: 'Monospace Style (Chords Above Lyrics)',
+    title: 'Chords Above Lyrics (Monospace Style)',
     description:
-      'Two-line chord-over-lyric format where chords are aligned with spaces directly above each lyric line.',
+      'The familiar two-line format where chords sit directly above each lyric line.',
     style: 'monospace',
     code: `@title: Amazing Grace
 @artist: John Newton
@@ -47,9 +47,9 @@ How precious did that grace appear
 The hour I first believed`,
   },
   {
-    title: 'Basic Song with Artist & Columns (Embedded Style)',
+    title: 'Inline Chords Alternative (Embedded Style)',
     description:
-      'A standard song format showing title, artist, section header, and chords positioned within lyrics.',
+      'An optional alternative that places chords inside lyrics to lock each chord above an exact syllable.',
     code: `@title: Amazing Grace
 @artist: John Newton
 @empty_line
@@ -89,9 +89,9 @@ The hour I {D7}first be{G}lieved`,
 {Em}My head grew heavy and my sight grew dim, {F#7}I had to stop for the night`,
   },
   {
-    title: 'Multi-Page & Multiple Songs per Template',
+    title: 'Multi-Page & Multiple Songs (Manual Page Breaks)',
     description:
-      'Using @empty_line, @column_break, and @page_break to cleanly lay out multi-page guides or multiple songs.',
+      'Pages do not split automatically — use @page_break to start a new page or another song, and @column_break for the next column.',
     code: `@title: I Know
 @artist: Liveloud
 @empty_line

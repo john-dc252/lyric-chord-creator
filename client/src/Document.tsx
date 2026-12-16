@@ -10,6 +10,7 @@ export default function Document(props: ParentProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`} />
         <link rel="alternate icon" href={`${import.meta.env.BASE_URL}favicon.ico`} />
+        <link rel="apple-touch-icon" href={`${import.meta.env.BASE_URL}apple-touch-icon.png`} />
         {pwaInfo && (<link rel="manifest" href={pwaInfo?.webManifest.href}/>)}
         <title>Lyric-Chord Creator</title>
 

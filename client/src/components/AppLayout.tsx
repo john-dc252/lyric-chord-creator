@@ -156,22 +156,12 @@ export default function AppLayout(props: ParentProps) {
             class="flex items-center gap-2.5 no-underline group"
             title="Lyric-Chord Creator"
           >
-            <div class="w-7 h-7 rounded-lg bg-sky-600 dark:bg-sky-500 flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform shrink-0">
-              <svg
-                class="w-4 h-4 text-white"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M9 18V5l11-2v13" />
-                <path d="M9 9l11-2" />
-                <circle cx="6" cy="18" r="3" fill="currentColor" />
-                <circle cx="17" cy="16" r="3" fill="currentColor" />
-              </svg>
-            </div>
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
+              alt=""
+              aria-hidden="true"
+              class="w-7 h-7 rounded-lg shadow-xs group-hover:scale-105 transition-transform shrink-0"
+            />
             <span class="font-bold text-sm text-slate-900 dark:text-white tracking-tight leading-none">
               Lyric-Chord Creator
             </span>

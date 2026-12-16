@@ -1,5 +1,5 @@
 import { TemplateSyntaxHighlighter } from '../../components/TemplateSyntaxHighlighter';
-import { monospaceToTemplate } from '../../lib/template-processor/monospace-converter';
+import { monospaceToTemplate } from '../../lib/template-processor';
 
 const MONOSPACE_SOURCE_SAMPLE = `@title: Amazing Grace
 @artist: John Newton
@@ -7,11 +7,16 @@ const MONOSPACE_SOURCE_SAMPLE = `@title: Amazing Grace
 [Intro]
 @chord_sequence: G   C   G   D7
 
+@empty_line
+
 [Verse 1]
  G                 C         G
 Amazing grace, how sweet the sound
-             D7
-That saved a wretch like me`;
+
+That saved a wretch like me
+
+G                    C      G
+I once was lost, but now am found`;
 
 interface MonospaceGuideSectionProps {
   ref?: (el: HTMLElement) => void;
@@ -26,48 +31,49 @@ export function MonospaceGuideSection(props: MonospaceGuideSectionProps) {
     >
       <h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
         <span class="i-lucide-wand-sparkles w-5 h-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-        <span>Template Styles & Monospace Conversion</span>
+        <span>Writing Styles: Chords Above Lyrics vs. Inline Chords</span>
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
-        Edit sheets in either <strong>Embedded</strong> (<code class="font-mono text-xs">&#123;Chord&#125;</code> inline)
-        or <strong>Monospace</strong> (chords spaced above lyrics) style. Behind the scenes, the sheet is always
-        generated from template syntax.
+        Write songs the familiar way with chords spaced above lyrics (<strong>Monospace</strong> style), or use inline{' '}
+        <code class="font-mono text-xs">&#123;Chord&#125;</code> tags (<strong>Embedded</strong> style) as an optional
+        alternative. You can switch between both anytime.
       </p>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <div class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
-            1. Style Dropdown
+            1. Switch Anytime
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Switch between <strong>Embedded</strong> and <strong>Monospace</strong> in the editor toolbar at any time.
-            Changing the style automatically converts the current document between the two formats.
+            Use the style dropdown in the editor toolbar to switch between <strong>Monospace</strong> and{' '}
+            <strong>Embedded</strong>. Your song converts automatically between the two styles.
           </p>
         </div>
 
         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <div class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
-            2. Quick-Convert Wand
+            2. Quick-Convert Pasted Songs
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            While in <strong>Embedded</strong> style, click the wand button (
+            If you&apos;re using <strong>Embedded</strong> style and paste a standard chords-above-lyrics sheet, click the
+            wand button (
             <span class="i-lucide-wand-sparkles w-3 h-3 inline-block align-text-bottom text-sky-600 dark:text-sky-400" aria-hidden="true" />
             ,{' '}
             <kbd class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[10px]">
               Win/Cmd+Shift+T
             </kbd>
-            ) to convert a pasted monospace sheet—or just a multi-line selection—into{' '}
-            <code class="font-mono">&#123;Chord&#125;</code> syntax.
+            ) to convert the whole song or just your selected lines.
           </p>
         </div>
 
         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <div class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1">
-            3. Blank & Chordless Lines
+            3. Pairs, Plain Lyrics &amp; Blank Lines
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            In <strong>Monospace</strong> style, blank lines act as <code class="font-mono">@empty_line</code>, and
-            chordless lyric lines keep an empty chord line above them so line pairing stays intact.
+            Two lines stacked together pair as chords over lyrics. A single line with a blank line above and below it
+            renders as plain lyrics with no chords. Ordinary blank lines don&apos;t add space on the sheet — use{' '}
+            <code class="font-mono text-[11px]">@empty_line</code> for visible gaps.
           </p>
         </div>
       </div>
@@ -81,18 +87,20 @@ export function MonospaceGuideSection(props: MonospaceGuideSectionProps) {
           />
           <div class="space-y-1">
             <div class="font-bold text-amber-900 dark:text-amber-300">
-              Tag non-pair lines in Monospace sheets
+              Tip for Chords-Above-Lyrics (Monospace) Sheets
             </div>
             <p class="leading-relaxed">
-              Monospace parsing pairs every two consecutive lines unless a line is blank, a{' '}
+              Two lines stacked together are always paired as chords over lyrics, while a single line sandwiched by
+              blank lines renders as plain lyrics with no chords. Label titles, section headings, and instrumental lines
+              with{' '}
               <code class="px-1 py-0.5 rounded bg-indigo-100/80 dark:bg-indigo-950 font-mono font-bold text-indigo-700 dark:text-indigo-300">
                 [Section]
               </code>{' '}
-              header, or an{' '}
+              or{' '}
               <code class="px-1 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950 font-mono font-bold text-amber-800 dark:text-amber-300">
-                @directive
-              </code>
-              . Tag standalone lines so chord/lyric pairs stay aligned:
+                @tags
+              </code>{' '}
+              so they aren&apos;t mistaken for lyrics:
             </p>
           </div>
         </div>

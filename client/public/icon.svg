@@ -1,19 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="pwa-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0284c7"/>
-      <stop offset="100%" stop-color="#0369a1"/>
-    </linearGradient>
-    <filter id="pwa-shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-opacity="0.2"/>
-    </filter>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#pwa-grad)"/>
-  <!-- Musical Beamed Notes & Chord Guide Emblem -->
-  <g filter="url(#pwa-shadow)">
-    <path d="M192 336V136L352 104V304" stroke="#ffffff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M192 200L352 168" stroke="#ffffff" stroke-width="36" stroke-linecap="round"/>
-    <circle cx="152" cy="336" r="44" fill="#ffffff"/>
-    <circle cx="312" cy="304" r="44" fill="#ffffff"/>
+  <rect width="512" height="512" rx="112" fill="#0284c7"/>
+  <path d="M138 72 H324 L408 156 V406 A34 34 0 0 1 374 440 H138 A34 34 0 0 1 104 406 V106 A34 34 0 0 1 138 72 Z" fill="#ffffff"/>
+  <path d="M324 72 V128 A28 28 0 0 0 352 156 H408 Z" fill="#bae6fd"/>
+  <path d="M233 181 A44 44 0 1 0 244 216 H206" stroke="#0284c7" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#0284c7">
+    <ellipse cx="302" cy="252" rx="25" ry="18.5" transform="rotate(-20 302 252)"/>
+    <path d="M315 249 V158 C315 151 321 147 327 150 C337 156 361 170 364 194 C366 210 358 223 349 230 C345 233 340 229 342 224 C346 213 346 201 339 193 C334 187 329 184 327 183 V249 Z"/>
   </g>
+  <rect x="148" y="312" width="216" height="28" rx="14" fill="#7dd3fc"/>
+  <rect x="148" y="364" width="150" height="28" rx="14" fill="#7dd3fc"/>
 </svg>

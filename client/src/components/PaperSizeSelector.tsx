@@ -6,13 +6,22 @@ import {
   getEffectiveDimensions,
   getMaxColumns,
   getPresetDimensions,
+  MARGIN_KEYS,
   MARGIN_PRESETS,
+  displayLength,
+  resolveMargin,
+  toCm,
   PAPER_PRESETS,
   type PaperOrientation,
   type PaperPreset,
   type PaperSizeConfig,
   type PaperUnit,
 } from '../lib/paperSize';
+
+const MIN_PAPER_DIMENSION_CM = 1;
+const MAX_PAPER_DIMENSION_CM = 254;
+const MAX_MARGIN_CM = 25.4;
+const MARGIN_OPTIONS = [...MARGIN_KEYS, 'custom'] as const;
 
 interface PaperSizeSelectorProps {
   value: PaperSizeConfig;
@@ -24,98 +33,38 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
 
   const currentOrientation = () => props.value.orientation || 'portrait';
   const currentFontSize = () => props.value.fontSize ?? 10;
-  const currentMargin = () => props.value.margin ?? (props.value.unit === 'cm' ? 1.27 : 0.5);
+  const display = (cm: number) => displayLength(cm, props.value.displayUnit);
+  const marginOption = () => typeof props.value.margin === 'number' ? 'custom' : props.value.margin;
+  const marginUnit = () => marginOption() === 'custom'
+    ? props.value.customMarginUnit ?? props.value.displayUnit
+    : props.value.displayUnit;
+  const currentMargin = () => displayLength(resolveMargin(props.value.margin), marginUnit());
   const currentColumns = () => clampColumns(props.value.columns, currentOrientation());
 
   const handleOrientationChange = (orientation: PaperOrientation) => {
-    const clampedCols = clampColumns(props.value.columns ?? 2, orientation);
-    if (props.value.preset === 'custom') {
-      const { width, height } = getEffectiveDimensions({
-        width: props.value.width,
-        height: props.value.height,
-        orientation,
-      });
-      props.onChange({
-        ...props.value,
-        orientation,
-        width,
-        height,
-        columns: clampedCols,
-      });
-      return;
-    }
-
-    const { width, height, unit } = getPresetDimensions(props.value.preset, orientation);
     props.onChange({
       ...props.value,
+      ...getEffectiveDimensions({ ...props.value, orientation }),
       orientation,
-      width,
-      height,
-      unit,
-      columns: clampedCols,
+      columns: clampColumns(props.value.columns, orientation),
     });
   };
 
   const handlePresetSelect = (preset: PaperPreset) => {
-    if (preset === 'custom') {
-      props.onChange({
-        ...props.value,
-        preset: 'custom',
-      });
-      return;
-    }
-
-    const { width, height, unit } = getPresetDimensions(preset, currentOrientation());
     props.onChange({
       ...props.value,
       preset,
-      width,
-      height,
-      unit,
+      ...(preset === 'custom' ? {} : getPresetDimensions(preset, currentOrientation())),
     });
   };
 
-  const handleUnitChange = (unit: PaperUnit) => {
-    let newWidth = props.value.width;
-    let newHeight = props.value.height;
-    let newMargin = currentMargin();
-
-    if (unit === 'cm' && props.value.unit === 'in') {
-      newWidth = Number((props.value.width * 2.54).toFixed(2));
-      newHeight = Number((props.value.height * 2.54).toFixed(2));
-      newMargin = Number((newMargin * 2.54).toFixed(2));
-    } else if (unit === 'in' && props.value.unit === 'cm') {
-      newWidth = Number((props.value.width / 2.54).toFixed(2));
-      newHeight = Number((props.value.height / 2.54).toFixed(2));
-      newMargin = Number((newMargin / 2.54).toFixed(2));
-    }
-
-    props.onChange({
-      ...props.value,
-      preset: 'custom',
-      unit,
-      width: newWidth,
-      height: newHeight,
-      margin: newMargin,
-    });
+  const handleUnitChange = (displayUnit: PaperUnit) => {
+    props.onChange({ ...props.value, displayUnit });
   };
 
-  const handleWidthChange = (w: number) => {
-    if (isNaN(w) || w <= 0) return;
-    props.onChange({
-      ...props.value,
-      preset: 'custom',
-      width: w,
-    });
-  };
-
-  const handleHeightChange = (h: number) => {
-    if (isNaN(h) || h <= 0) return;
-    props.onChange({
-      ...props.value,
-      preset: 'custom',
-      height: h,
-    });
+  const handleDimensionChange = (key: 'width' | 'height', cm: number) => {
+    if (!Number.isFinite(cm) || cm <= 0) return;
+    props.onChange({ ...props.value, [key]: cm });
   };
 
   const handleFontSizeChange = (size: number) => {
@@ -126,11 +75,23 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
     });
   };
 
-  const handleMarginChange = (m: number) => {
-    if (isNaN(m) || m < 0 || m > 10) return;
+  const selectMargin = (key: typeof MARGIN_OPTIONS[number]) => {
+    if (key === 'custom') {
+      props.onChange({
+        ...props.value,
+        margin: resolveMargin(props.value.margin),
+        customMarginUnit: props.value.customMarginUnit ?? props.value.displayUnit,
+      });
+    } else {
+      props.onChange({ ...props.value, margin: key });
+    }
+  };
+
+  const handleMarginChange = (cm: number) => {
+    if (!Number.isFinite(cm) || cm < 0 || cm > MAX_MARGIN_CM) return;
     props.onChange({
       ...props.value,
-      margin: Number(m.toFixed(2)),
+      margin: cm,
     });
   };
 
@@ -153,7 +114,7 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
     let sizeLabel = '';
     if (props.value.preset === 'custom') {
       const { width, height } = getEffectiveDimensions(props.value);
-      sizeLabel = `Custom (${width} × ${height} ${props.value.unit})`;
+      sizeLabel = `Custom (${display(width)} × ${display(height)} ${props.value.displayUnit})`;
     } else {
       sizeLabel = PAPER_PRESETS[props.value.preset]?.label || 'Paper';
     }
@@ -246,15 +207,12 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
             <div class="flex flex-col gap-1">
               <For each={['letter', 'legal', 'a4', 'custom'] as const}>
                 {(presetKey) => {
-                  const presetDef = PAPER_PRESETS[presetKey as keyof typeof PAPER_PRESETS];
-                  let dimensionsDesc = '';
-                  let label = 'Custom';
-
-                  if (presetDef) {
-                    label = presetDef.label;
-                    const { width, height } = getPresetDimensions(presetKey as Exclude<PaperPreset, 'custom'>, currentOrientation());
-                    dimensionsDesc = `${width} × ${height} ${presetDef.unit}`;
-                  }
+                  const label = presetKey === 'custom' ? 'Custom' : PAPER_PRESETS[presetKey].label;
+                  const dimensionsDesc = () => {
+                    if (presetKey === 'custom') return '';
+                    const { width, height, displayUnit } = getPresetDimensions(presetKey, currentOrientation());
+                    return `${displayLength(width, displayUnit)} × ${displayLength(height, displayUnit)} ${displayUnit}`;
+                  };
 
                   return (
                     <button
@@ -283,8 +241,8 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
                         />
                         <span>{label}</span>
                       </div>
-                      {dimensionsDesc && (
-                        <span class="text-[10px] text-slate-400">{dimensionsDesc}</span>
+                      {presetKey !== 'custom' && (
+                        <span class="text-[10px] text-slate-400">{dimensionsDesc()}</span>
                       )}
                     </button>
                   );
@@ -296,67 +254,26 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
           {/* Custom Size Controls */}
           <Show when={props.value.preset === 'custom'}>
             <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  Unit:
-                </span>
-                <div class="inline-flex rounded-md bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => handleUnitChange('in')}
-                    class={[
-                      'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer',
-                      props.value.unit === 'in'
-                        ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white',
-                    ]}
-                  >
-                    Inches (in)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUnitChange('cm')}
-                    class={[
-                      'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer',
-                      props.value.unit === 'cm'
-                        ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white',
-                    ]}
-                  >
-                    Centimeters (cm)
-                  </button>
-                </div>
-              </div>
-
+              <UnitToggle label="Paper unit" unit={props.value.displayUnit} onChange={handleUnitChange} />
               <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-                    Width ({props.value.unit})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="1"
-                    max="100"
-                    value={props.value.width}
-                    onInput={(e) => handleWidthChange(parseFloat(e.currentTarget.value))}
-                    class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-                    Height ({props.value.unit})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="1"
-                    max="100"
-                    value={props.value.height}
-                    onInput={(e) => handleHeightChange(parseFloat(e.currentTarget.value))}
-                    class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
+                <LengthInput
+                  label="Width"
+                  name="Paper width"
+                  unit={props.value.displayUnit}
+                  min={MIN_PAPER_DIMENSION_CM}
+                  max={MAX_PAPER_DIMENSION_CM}
+                  value={props.value.width}
+                  onChange={(value) => handleDimensionChange('width', value)}
+                />
+                <LengthInput
+                  label="Height"
+                  name="Paper height"
+                  unit={props.value.displayUnit}
+                  min={MIN_PAPER_DIMENSION_CM}
+                  max={MAX_PAPER_DIMENSION_CM}
+                  value={props.value.height}
+                  onChange={(value) => handleDimensionChange('height', value)}
+                />
               </div>
             </div>
           </Show>
@@ -476,44 +393,54 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
                 Sheet Margins
               </span>
               <span class="text-[11px] font-mono font-bold text-sky-600 dark:text-sky-400">
-                {currentMargin()} {props.value.unit}
+                {currentMargin()} {marginUnit()}
               </span>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5">
-              <For each={MARGIN_PRESETS[props.value.unit]}>
-                {(opt) => (
+            <div class="grid grid-cols-4 gap-1.5">
+              <For each={MARGIN_OPTIONS}>
+                {(key) => (
                   <button
                     type="button"
-                    onClick={() => handleMarginChange(opt.value)}
+                    aria-pressed={marginOption() === key ? 'true' : 'false'}
+                    aria-label={key === 'custom' ? 'Custom margins' : MARGIN_PRESETS[key].label}
+                    onClick={() => selectMargin(key)}
                     class={[
                       'flex flex-col items-center justify-center py-1 px-1 rounded text-center border transition-all cursor-pointer',
-                      currentMargin() === opt.value
+                      marginOption() === key
                         ? 'bg-sky-500 text-white border-sky-500 font-bold'
                         : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-600',
                     ]}
                   >
-                    <span class="text-[10px] leading-tight font-medium">{opt.label}</span>
-                    <span class="text-[9px] opacity-80">{opt.description}</span>
+                    <span class="text-[10px] leading-tight font-medium">
+                      {key === 'custom' ? 'Custom' : MARGIN_PRESETS[key].label}
+                    </span>
+                    {key !== 'custom' && (
+                      <span class="text-[9px] opacity-80">{display(MARGIN_PRESETS[key].cm)} {props.value.displayUnit}</span>
+                    )}
                   </button>
                 )}
               </For>
             </div>
 
-            <div class="flex items-center gap-2 mt-1">
-              <label class="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                Custom ({props.value.unit}):
-              </label>
-              <input
-                type="number"
-                step={props.value.unit === 'cm' ? '0.1' : '0.05'}
-                min="0.1"
-                max={props.value.unit === 'cm' ? '5.0' : '2.0'}
-                value={currentMargin()}
-                onInput={(e) => handleMarginChange(parseFloat(e.currentTarget.value))}
-                class="w-20 px-2 py-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
+            <Show when={marginOption() === 'custom'}>
+              <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+                <UnitToggle
+                  label="Margin unit"
+                  unit={marginUnit()}
+                  onChange={(customMarginUnit) => props.onChange({ ...props.value, customMarginUnit })}
+                />
+                <LengthInput
+                  label="Margin"
+                  name="Custom margin"
+                  unit={marginUnit()}
+                  min={0}
+                  max={MAX_MARGIN_CM}
+                  value={resolveMargin(props.value.margin)}
+                  onChange={handleMarginChange}
+                />
+              </div>
+            </Show>
           </div>
         </div>
       </Show>
@@ -521,3 +448,66 @@ export default function PaperSizeSelector(props: PaperSizeSelectorProps) {
   );
 }
 
+
+function UnitToggle(props: {
+  label: string;
+  unit: PaperUnit;
+  onChange: (unit: PaperUnit) => void;
+}) {
+  return (
+    <div class="flex items-center justify-between">
+      <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Unit:</span>
+      <div
+        role="group"
+        aria-label={props.label}
+        class="inline-flex rounded-md bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700"
+      >
+        <For each={['in', 'cm'] as const}>
+          {(unit) => (
+            <button
+              type="button"
+              aria-pressed={props.unit === unit ? 'true' : 'false'}
+              onClick={() => props.onChange(unit)}
+              class={[
+                'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer',
+                props.unit === unit
+                  ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white',
+              ]}
+            >
+              {unit === 'in' ? 'Inches (in)' : 'Centimeters (cm)'}
+            </button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function LengthInput(props: {
+  label: string;
+  name: string;
+  unit: PaperUnit;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label>
+      <span class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+        {props.label} ({props.unit})
+      </span>
+      <input
+        type="number"
+        aria-label={props.name}
+        step="any"
+        min={displayLength(props.min, props.unit)}
+        max={displayLength(props.max, props.unit)}
+        value={displayLength(props.value, props.unit)}
+        onInput={(e) => props.onChange(toCm(e.currentTarget.valueAsNumber, props.unit))}
+        class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
+      />
+    </label>
+  );
+}

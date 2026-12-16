@@ -1,6 +1,8 @@
 import { createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import {
   clampColumns,
+  COLUMN_GAP_CSS,
+  resolveMargin,
   formatCssDimension,
   getEffectiveDimensions,
   type PaperSizeConfig,
@@ -159,18 +161,17 @@ export default function ChordGuidePreview(props: ChordGuidePreviewProps) {
   );
 
   const paperWidthCss = createMemo(
-    () => formatCssDimension(effectiveDimensions().width, props.paperConfig.unit),
+    () => formatCssDimension(effectiveDimensions().width),
     { name: 'paper_width_css' },
   );
 
   const paperMinHeightCss = createMemo(
-    () => formatCssDimension(effectiveDimensions().height, props.paperConfig.unit),
+    () => formatCssDimension(effectiveDimensions().height),
     { name: 'paper_height_css' },
   );
 
   const paperMarginCss = createMemo(() => {
-    const val = props.paperConfig.margin ?? (props.paperConfig.unit === 'cm' ? 1.27 : 0.5);
-    return formatCssDimension(val, props.paperConfig.unit);
+    return formatCssDimension(resolveMargin(props.paperConfig.margin));
   }, { name: 'paper_margin_css' });
 
   const paperFontSizeCss = createMemo(() => {
@@ -230,7 +231,7 @@ export default function ChordGuidePreview(props: ChordGuidePreviewProps) {
         color: #000;
         column-count: ${paperColumns()};
         column-fill: auto;
-        column-gap: 0.2in;
+        column-gap: ${COLUMN_GAP_CSS};
         white-space: pre-wrap;
         page-break-after: always;
         break-after: page;
@@ -395,7 +396,7 @@ export default function ChordGuidePreview(props: ChordGuidePreviewProps) {
           color: #000;
           column-count: ${paperColumns()};
           column-fill: auto;
-          column-gap: 0.2in;
+          column-gap: ${COLUMN_GAP_CSS};
           box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
           border-radius: 2px;
           white-space: pre-wrap;

@@ -6,7 +6,7 @@ import TemplateEditor, {
   detectTemplateStyle,
   type TemplateStyle,
 } from '../components/TemplateEditor';
-import { clampColumns, DEFAULT_PAPER_SIZE, type PaperSizeConfig } from '../lib/paperSize';
+import { restorePaperConfig, DEFAULT_PAPER_SIZE, type PaperSizeConfig } from '../lib/paperSize';
 import {
   DEFAULT_TEMPLATE,
   extractSongAtLine,
@@ -43,16 +43,7 @@ function getInitialPaperConfig(): PaperSizeConfig {
     try {
       const savedPaper = localStorage.getItem(STORAGE_KEY_PAPER);
       if (savedPaper) {
-        const parsed = JSON.parse(savedPaper);
-        const orientation = parsed.orientation || 'portrait';
-        return {
-          ...DEFAULT_PAPER_SIZE,
-          ...parsed,
-          orientation,
-          fontSize: parsed.fontSize ?? DEFAULT_PAPER_SIZE.fontSize,
-          margin: parsed.margin ?? DEFAULT_PAPER_SIZE.margin,
-          columns: clampColumns(parsed.columns ?? DEFAULT_PAPER_SIZE.columns, orientation),
-        };
+        return restorePaperConfig(JSON.parse(savedPaper));
       }
     } catch (e) {
       console.error('Failed to load saved state from localStorage:', e);

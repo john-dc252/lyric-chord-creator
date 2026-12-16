@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampColumns,
-  convertUnit,
+  toCm,
+  displayLength,
+  restorePaperConfig,
+  resolveMargin,
   DEFAULT_PAPER_SIZE,
   FONT_SIZE_PRESETS,
   formatCssDimension,
@@ -10,22 +13,35 @@ import {
   getMaxColumns,
   getPresetDimensions,
   LANDSCAPE_MAX_COLUMNS,
-  MARGIN_PRESETS,
   MIN_COLUMNS,
   PORTRAIT_MAX_COLUMNS,
   type PaperSizeConfig,
 } from './paperSize';
 
 describe('paperSize utilities', () => {
-  it('converts units correctly between in and cm', () => {
-    expect(convertUnit(1, 'in', 'cm')).toBe(2.54);
-    expect(convertUnit(2.54, 'cm', 'in')).toBe(1);
-    expect(convertUnit(8.5, 'in', 'in')).toBe(8.5);
+  it('rounds only for display', () => {
+    expect(toCm(0.25, 'in')).toBe(0.635);
+    expect(displayLength(0.635, 'cm')).toBe(0.64);
+    expect(displayLength(0.635, 'in')).toBe(0.25);
+    expect(formatCssDimension(resolveMargin('narrow'))).toBe('0.635cm');
   });
 
-  it('formats CSS dimensions', () => {
-    expect(formatCssDimension(8.5, 'in')).toBe('8.5in');
-    expect(formatCssDimension(21, 'cm')).toBe('21cm');
+  it('migrates legacy dimensions and custom margins once', () => {
+    const saved = restorePaperConfig({
+      preset: 'custom', unit: 'in', width: 8.5, height: 11, margin: 0.8,
+    });
+    expect(saved).toMatchObject({ displayUnit: 'in', width: 21.59, height: 27.94, margin: 2.032 });
+    expect(saved).not.toHaveProperty('unit');
+    expect(restorePaperConfig(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+  });
+
+  it('recognizes legacy presets only in their saved unit', () => {
+    expect(restorePaperConfig({ unit: 'in', margin: 0.5 }).margin).toBe('normal');
+    expect(restorePaperConfig({ unit: 'cm', margin: 0.64 }).margin).toBe('narrow');
+    expect(restorePaperConfig({ unit: 'cm', margin: 1.91 }).margin).toBe('wide');
+    expect(restorePaperConfig({ unit: 'cm', margin: 0.5 }).margin).toBe(0.5);
+    expect(restorePaperConfig({ displayUnit: 'in', margin: 1.27 }).margin).toBe(1.27);
+    expect(restorePaperConfig({ displayUnit: 'cm', margin: 'wide' }).margin).toBe('wide');
   });
 
   it('calculates effective dimensions based on orientation', () => {
@@ -69,25 +85,23 @@ describe('paperSize utilities', () => {
 
   it('gets preset dimensions adjusted for orientation', () => {
     const letterPortrait = getPresetDimensions('letter', 'portrait');
-    expect(letterPortrait).toEqual({ width: 8.5, height: 11, unit: 'in' });
+    expect(letterPortrait).toEqual({ width: 21.59, height: 27.94, displayUnit: 'in' });
 
     const letterLandscape = getPresetDimensions('letter', 'landscape');
-    expect(letterLandscape).toEqual({ width: 11, height: 8.5, unit: 'in' });
+    expect(letterLandscape).toEqual({ width: 27.94, height: 21.59, displayUnit: 'in' });
     expect(letterLandscape.width).toBeGreaterThan(letterLandscape.height);
 
     const a4Landscape = getPresetDimensions('a4', 'landscape');
-    expect(a4Landscape).toEqual({ width: 29.7, height: 21, unit: 'cm' });
+    expect(a4Landscape).toEqual({ width: 29.7, height: 21, displayUnit: 'cm' });
     expect(a4Landscape.width).toBeGreaterThan(a4Landscape.height);
   });
 
   it('has valid default config and presets', () => {
     expect(DEFAULT_PAPER_SIZE.orientation).toBe('portrait');
     expect(DEFAULT_PAPER_SIZE.fontSize).toBe(10);
-    expect(DEFAULT_PAPER_SIZE.margin).toBe(0.5);
+    expect(DEFAULT_PAPER_SIZE.margin).toBe('normal');
     expect(DEFAULT_PAPER_SIZE.columns).toBe(2);
     expect(FONT_SIZE_PRESETS).toContain(10);
-    expect(MARGIN_PRESETS.in.length).toBeGreaterThan(0);
-    expect(MARGIN_PRESETS.cm.length).toBeGreaterThan(0);
   });
 
   it('correctly reports min and max columns for portrait and landscape', () => {
@@ -123,18 +137,18 @@ describe('paperSize utilities', () => {
     const config: PaperSizeConfig = {
       preset: 'letter',
       orientation: 'landscape',
-      width: 8.5,
-      height: 11,
-      unit: 'in',
+      width: 21.59,
+      height: 27.94,
+      displayUnit: 'in',
       fontSize: 12,
-      margin: 0.75,
+      margin: 'wide',
       columns: 3,
     };
 
     const css = generatePaperCss(config);
-    expect(css).toContain('size: 11in 8.5in;');
-    expect(css).toContain('margin: 0.75in;');
-    expect(css).toContain('padding: 0.75in;');
+    expect(css).toContain('size: 27.94cm 21.59cm;');
+    expect(css).toContain('margin: 1.905cm;');
+    expect(css).toContain('padding: 1.905cm;');
     expect(css).toContain('font-size: 12pt;');
     expect(css).toContain('column-count: 3;');
     expect(css).toContain('column-count: 3 !important;');
@@ -146,7 +160,7 @@ describe('paperSize utilities', () => {
       orientation: 'portrait',
       width: 21,
       height: 29.7,
-      unit: 'cm',
+      displayUnit: 'cm',
       fontSize: 14,
       margin: 1.5,
       columns: 4, // Exceeds portrait max (2), should be clamped to 2
@@ -164,11 +178,11 @@ describe('paperSize utilities', () => {
     const config: PaperSizeConfig = {
       preset: 'letter',
       orientation: 'portrait',
-      width: 8.5,
-      height: 11,
-      unit: 'in',
+      width: 21.59,
+      height: 27.94,
+      displayUnit: 'in',
       fontSize: 10,
-      margin: 0.5,
+      margin: 'normal',
       columns: 1,
     };
 

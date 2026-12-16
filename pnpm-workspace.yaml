@@ -1,5 +1,6 @@
 packages:
   - 'client'
+  - 'landing'
 
 permissions:
   '@solidjs/diagnostics':

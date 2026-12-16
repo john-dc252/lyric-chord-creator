@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Lyric-Chord Creator</title>
+    <meta
+      name="description"
+      content="Privacy Policy for Lyric-Chord Creator: how local browser storage, optional Google/Microsoft sign-in, and optional cloud library sync work."
+    />
+    <meta property="og:title" content="Privacy Policy — Lyric-Chord Creator" />
+    <meta
+      property="og:description"
+      content="How Lyric-Chord Creator handles local browser storage, optional sign-in, and Google Drive / OneDrive sync."
+    />
+    <link rel="canonical" href="%VITE_SITE_URL%/privacy/" />
+    <meta property="og:url" content="%VITE_SITE_URL%/privacy/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/lyric-chord-creator-screenshot.png" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('scgt_theme');
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' &&
+              (!window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches));
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-40 h-14 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2.5 no-underline group">
+          <img
+            src="/favicon.svg"
+            alt=""
+            aria-hidden="true"
+            class="w-7 h-7 rounded-lg shadow-xs group-hover:scale-105 transition-transform shrink-0"
+          />
+          <span class="font-bold text-sm text-slate-900 dark:text-white tracking-tight">
+            Lyric-Chord Creator
+          </span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <a href="/#features" class="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Features</a>
+          <a href="/#example" class="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">How It Works</a>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <a
+            href="https://github.com/john-dc252/lyric-chord-creator"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub repository"
+            title="View on GitHub"
+            class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+          >
+            <span class="i-lucide-github w-4 h-4" aria-hidden="true"></span>
+          </a>
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-label="Switch Theme"
+            class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+          >
+            <span class="i-lucide-sun w-4 h-4 hidden dark:inline-block" aria-hidden="true"></span>
+            <span class="i-lucide-moon w-4 h-4 inline-block dark:hidden" aria-hidden="true"></span>
+          </button>
+
+          <a
+            data-app-link
+            href="%VITE_APP_URL%"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs shadow-xs transition-colors no-underline"
+          >
+            <span>Open App</span>
+            <span class="i-lucide-arrow-right w-3.5 h-3.5" aria-hidden="true"></span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 py-12 sm:py-16">
+      <article class="max-w-3xl mx-auto px-4 sm:px-6 space-y-8">
+        <header class="border-b border-slate-200 dark:border-slate-800 pb-6">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300 text-[11px] font-semibold mb-3">
+            <span class="i-lucide-shield-check w-3.5 h-3.5" aria-hidden="true"></span>
+            <span>Last updated: December 12, 2026</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Privacy Policy
+          </h1>
+          <p class="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+            Lyric-Chord Creator is designed to work locally in your browser without an account. This policy explains what data is processed when you use the app offline or optionally enable sign-in and cloud library sync.
+          </p>
+        </header>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">1. Local-First Browser Storage</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            By default, your song templates, paper layout settings, and theme preference are stored solely on your device using browser <code class="font-mono text-xs bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">localStorage</code> and <code class="font-mono text-xs bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">IndexedDB</code>. This data never leaves your browser unless you explicitly sign in and link a cloud folder.
+          </p>
+        </section>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">2. Optional Sign-In (Google &amp; Microsoft)</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            If you choose to sign in using Google or Microsoft (OpenID Connect), we receive and store only the basic profile information needed to identify your account:
+          </p>
+          <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+            <li>Provider subject identifier, email address, and display name</li>
+            <li>An HTTP-only session cookie used strictly to keep you signed in</li>
+          </ul>
+        </section>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">3. Optional Cloud Libraries (Google Drive &amp; OneDrive)</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            If you connect Google Drive or Microsoft OneDrive to sync song libraries across devices, OAuth access and refresh tokens are encrypted at rest on our server and used solely to read and save templates in the specific folders or files you select. We do not access unrelated files, train models on your content, or sell or share your data with third parties.
+          </p>
+        </section>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">4. Analytics &amp; Advertising</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Lyric-Chord Creator does not use third-party advertising networks, behavioral tracking pixels, or analytics trackers on either the landing page or the app.
+          </p>
+        </section>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">5. Managing &amp; Deleting Your Data</h2>
+          <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+            <li><strong>Local data:</strong> Clear your browser&apos;s site data at any time to remove locally saved templates and preferences.</li>
+            <li><strong>Cloud connections:</strong> Unmount or disconnect Google Drive / OneDrive from inside the app, or revoke app permissions directly from your Google or Microsoft account security settings.</li>
+            <li><strong>Account deletion:</strong> You can delete your account and associated server-side session and token records directly from the Account modal inside the app.</li>
+          </ul>
+        </section>
+
+        <section class="space-y-2.5">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">6. Changes to This Policy</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            If this policy changes, the updated version and date will be posted on this page.
+          </p>
+        </section>
+      </article>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-8 bg-white dark:bg-slate-900/60">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <div class="flex items-center gap-2">
+          <a href="/" class="font-semibold text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Lyric-Chord Creator</a>
+          <span>•</span>
+          <a
+            href="https://github.com/john-dc252/lyric-chord-creator"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:text-sky-600 dark:hover:text-sky-400 hover:decoration-sky-600 dark:hover:decoration-sky-400 transition-colors"
+          >
+            Free &amp; Open Source (MIT)
+          </a>
+        </div>
+        <div class="flex items-center gap-4">
+          <a href="/privacy/" class="text-slate-700 dark:text-slate-200 font-medium">Privacy Policy</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

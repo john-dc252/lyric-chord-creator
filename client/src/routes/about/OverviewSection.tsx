@@ -73,8 +73,8 @@ export function OverviewSection(props: OverviewSectionProps) {
       </div>
 
       <p class="mt-4 text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">
-        Turn plain-text templates into clean, printable lyric-and-chord sheets — with no reformatting when the paper
-        size, orientation, or column count changes.
+        Write or paste your songs in plain text and print clean, balanced lyric-and-chord sheets — without having to
+        fix spacing whenever you change paper size, orientation, or columns.
       </p>
 
       {/* Key Value Proposition Cards */}
@@ -84,24 +84,24 @@ export function OverviewSection(props: OverviewSectionProps) {
             <span class="i-lucide-layout w-5 h-5" aria-hidden="true" />
           </div>
           <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1.5">
-            Adaptive Layout for Any Paper
+            Fits Any Paper Size
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-            Letter, A4, Legal, or custom sizes in portrait or landscape. Content reflows and balances across 1–4
-            columns, with font size and margins to match.
+            Choose Letter, A4, Legal, or custom sizes in portrait or landscape. Lyrics automatically balance across 1–4
+            columns on each page.
           </p>
         </div>
 
         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col">
           <div class="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3 shrink-0">
-            <span class="i-lucide-target w-5 h-5" aria-hidden="true" />
+            <span class="i-lucide-wand-sparkles w-5 h-5" aria-hidden="true" />
           </div>
           <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1.5">
-            Exact Lyric & Chord Alignment
+            Two Ways to Write
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-            Write <code class="font-mono">&#123;C&#125;</code> inline and the chord pins above that exact syllable —
-            no spacebar guesswork, no drift between screen and print.
+            Use familiar two-line chords-above-lyrics formatting, or switch to the optional inline{' '}
+            <code class="font-mono">&#123;C&#125;</code> style to pin chords to exact syllables.
           </p>
         </div>
 
@@ -110,10 +110,11 @@ export function OverviewSection(props: OverviewSectionProps) {
             <span class="i-lucide-music w-5 h-5" aria-hidden="true" />
           </div>
           <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1.5">
-            On-the-Fly Transposition
+            Instant Key Transposition
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-            Shift keys (±11 semitones) in the preview and printout without altering your source template.
+            Move chords up or down to match any singer&apos;s range in the preview and printout without changing your
+            saved song.
           </p>
         </div>
 
@@ -122,24 +123,24 @@ export function OverviewSection(props: OverviewSectionProps) {
             <span class="i-lucide-book-open w-5 h-5" aria-hidden="true" />
           </div>
           <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1.5">
-            Multiple Songs per Template
+            Multi-Page &amp; Multi-Song Sheets
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-            Bundle a whole setlist in one file. <code class="font-mono">@page_break</code> and{' '}
-            <code class="font-mono">@column_break</code> decide where each song and section lands.
+            Pages don&apos;t split automatically — add <code class="font-mono">@page_break</code> wherever you want a
+            new page (or a new song) to begin, and <code class="font-mono">@column_break</code> to jump to the next column.
           </p>
         </div>
 
         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col">
           <div class="w-9 h-9 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3 shrink-0">
-            <span class="i-lucide-wand-sparkles w-5 h-5" aria-hidden="true" />
+            <span class="i-lucide-cloud w-5 h-5" aria-hidden="true" />
           </div>
           <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1.5">
-            Embedded & Monospace Styles
+            Offline &amp; Cloud Libraries
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-            Switch freely between inline <code class="font-mono">&#123;Chord&#125;</code> syntax and two-line
-            chord-over-lyric monospace format, or convert pasted sheets with one click.
+            Save songs locally on your device for offline use, or sign in with Google or Microsoft to sync with your own
+            Google Drive or OneDrive folders.
           </p>
         </div>
       </div>
@@ -157,7 +158,7 @@ export function OverviewSection(props: OverviewSectionProps) {
           onClick={(e) => props.onSelectSection('syntax-guide', e)}
           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors no-underline"
         >
-          <span>View Syntax Guide</span>
+          <span>View Formatting Guide</span>
           <span class="i-lucide-arrow-down w-3.5 h-3.5" aria-hidden="true" />
         </a>
       </div>

@@ -5,12 +5,12 @@
 Chords are anchored directly to lyrics in plain text (`{G}`) and automatically reflow into balanced multi-column pages designed for print, with `@column_break` and `@page_break` for manual fine-tuning.
 
 <p>
-  <img src="public/lyric-chord-creator-screenshot.png" alt="Lyric-Chord Creator Desktop View" width="100%" />
+  <img src="client/public/lyric-chord-creator-screenshot.png" alt="Lyric-Chord Creator Desktop View" width="100%" />
 </p>
 
 <p>
-  <img src="public/lyric-chord-creator-screenshot-mobile.png" alt="Mobile Editor View" width="48%" />
-  <img src="public/lyric-chord-creator-screenshot-previewer-mobile.png" alt="Mobile Preview View" width="48%" />
+  <img src="client/public/lyric-chord-creator-screenshot-mobile.png" alt="Mobile Editor View" width="48%" />
+  <img src="client/public/lyric-chord-creator-screenshot-previewer-mobile.png" alt="Mobile Preview View" width="48%" />
 </p>
 
 ---

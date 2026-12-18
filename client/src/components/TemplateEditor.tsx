@@ -41,13 +41,16 @@ import {
 } from '../lib/templates-store';
 import { changePublicationDetails, publicDocument, savePublication, savingPublication } from '../lib/public-editor';
 import { ApiError } from '../lib/api-client';
-import { publicLink } from '../lib/public-library-store';
+import { currentUser, isOnline } from '../lib/auth-store';
+import PublicationEditor from './PublicationEditor';
+import { publicEnabled, publicLink } from '../lib/public-library-store';
 import AuthModal from './AuthModal';
 import { pushCloudTemplate } from '../lib/cloud-libraries-store';
 import SaveTemplateModal from './SaveTemplateModal';
 import {
   detectPotentialMonospaceFormat,
   detectTemplateStyle,
+  extractSongTitle,
   monospaceToTemplate,
   type TemplateStyle,
   templateToMonospace,
@@ -236,6 +239,21 @@ export default function TemplateEditor(props: TemplateEditorProps) {
   const [saveError, setSaveError] = createSignal('', { name: 'editor_public_error' });
   const [login, setLogin] = createSignal(false, { name: 'editor_public_login' });
   const editingPublic = () => publicDocument()?.mode === 'edit';
+  const [publishing, setPublishing] = createSignal(false, { name: 'editor_publishing' });
+  const publishDisabledReason = () => {
+    if (!isOnline()) return 'Connect to the internet to publish.';
+    if (!props.value.trim()) return 'Add content to the template before publishing.';
+    return '';
+  };
+
+  function handlePublish() {
+    if (editingPublic() || publishDisabledReason()) return;
+    if (!currentUser()) {
+      setLogin(true);
+      return;
+    }
+    setPublishing(true);
+  }
 
   // CodeMirror Extension Compartments for fine-grained dynamic updates
   const vimCompartment = new Compartment();
@@ -874,6 +892,19 @@ export default function TemplateEditor(props: TemplateEditorProps) {
             <span>{editingPublic() && savingPublication() ? 'Saving…' : 'Save'}</span>
           </button>
 
+          <Show when={publicEnabled && !editingPublic()}>
+            <button
+              type="button"
+              onClick={handlePublish}
+              disabled={!!publishDisabledReason()}
+              title={publishDisabledReason() || (currentUser() ? 'Publish to Public Library' : 'Sign in to publish')}
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border border-sky-500 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              <span class="i-lucide-globe w-3.5 h-3.5" aria-hidden="true" />
+              Publish
+            </button>
+          </Show>
+
           {/* Undo & Redo Buttons */}
           <div class="inline-flex items-center gap-1">
             <button
@@ -1108,6 +1139,18 @@ export default function TemplateEditor(props: TemplateEditorProps) {
           <span>Tab = 2 spaces</span>
         </div>
       </div>
+
+      <Show when={publishing() && currentUser() && !editingPublic()}>
+        <PublicationEditor
+          initial={{
+            name: activePrivateTemplate()?.name ?? publicDocument()?.source.name ?? extractSongTitle(props.value),
+            content: props.value,
+            description: '',
+            source: publicDocument()?.source ?? activePrivateTemplate()?.publicSource,
+          }}
+          onClose={() => setPublishing(false)}
+        />
+      </Show>
 
       {/* Save Template Modal */}
       <Show when={isSaveModalOpen()}>

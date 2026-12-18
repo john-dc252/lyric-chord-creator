@@ -15,17 +15,28 @@ interface Draft {
 }
 export default function PublicationEditor(props: {
   initial: Draft;
-  draftKey: string;
+  draftKey?: string;
   onClose: () => void;
 }) {
-  const key = 'public-draft:' + untrack(() => props.draftKey);
+  const draftKey = untrack(() => props.draftKey);
+  const key = 'public-draft:' + (draftKey ?? 'editor');
   const initial = untrack(() => props.initial);
   const title = 'Publish to Public Library';
   function restore(): Draft {
     try {
       const cached = sessionStorage.getItem(key);
       if (cached) {
-        const saved: Draft = JSON.parse(cached);
+        const saved = JSON.parse(cached);
+        // A single editor slot can represent different files and unsaved revisions.
+        if (
+          !draftKey &&
+          (saved.content !== initial.content ||
+            saved.originalName !== initial.name ||
+            saved.source?.id !== initial.source?.id ||
+            saved.source?.revision !== initial.source?.revision)
+        ) {
+          return { ...initial, requestId: crypto.randomUUID() };
+        }
         const { name, description, requestId } = saved;
         return { ...initial, name, description, requestId };
       }
@@ -45,7 +56,16 @@ export default function PublicationEditor(props: {
   function persist(value: Draft) {
     try {
       const { name, description, requestId } = value;
-      const snapshot = { name, description, requestId };
+      const snapshot = {
+        name,
+        description,
+        requestId,
+        ...(!draftKey && {
+          originalName: initial.name,
+          content: initial.content,
+          source: initial.source,
+        }),
+      };
       sessionStorage.setItem(key, JSON.stringify(snapshot));
     } catch {
       setMessage('Draft storage unavailable. Changes will be lost if you leave.');

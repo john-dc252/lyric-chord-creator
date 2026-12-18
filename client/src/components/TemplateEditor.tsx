@@ -51,6 +51,7 @@ import {
 export { detectTemplateStyle, type TemplateStyle };
 
 interface TemplateEditorProps {
+  onSaveDraft?: () => void;
   value: string;
   onInput: (val: string) => void;
   templateStyle?: TemplateStyle;
@@ -229,6 +230,7 @@ export default function TemplateEditor(props: TemplateEditorProps) {
 
   // Active saved template object if currently linked
   const activeSavedTemplate = createMemo(() => {
+    if (props.onSaveDraft) return null;
     const id = activeTemplateId();
     if (!id) return null;
     return savedTemplates().find((t) => t.id === id) || null;
@@ -366,6 +368,7 @@ export default function TemplateEditor(props: TemplateEditorProps) {
   // Quick Save handler
   const handleQuickSave = () => {
     setIsFileMenuOpen(false);
+    if (props.onSaveDraft) return props.onSaveDraft();
     const existing = activeSavedTemplate();
     if (!existing) {
       setSaveAsMode(false);
@@ -386,6 +389,7 @@ export default function TemplateEditor(props: TemplateEditorProps) {
 
   const handleSaveAs = () => {
     setIsFileMenuOpen(false);
+    if (props.onSaveDraft) return props.onSaveDraft();
     setSaveAsMode(true);
     setIsSaveModalOpen(true);
   };
@@ -1068,6 +1072,7 @@ export default function TemplateEditor(props: TemplateEditorProps) {
         <SaveTemplateModal
           content={props.value}
           existingTemplate={saveAsMode() ? null : activeSavedTemplate()}
+          publicSource={activeSavedTemplate()?.publicSource}
           onSaveSuccess={(saved) => {
             props.onToast?.(`Template "${saved.name}" saved to library!`);
             setIsSaveModalOpen(false);

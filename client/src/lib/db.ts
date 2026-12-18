@@ -6,6 +6,7 @@ export const LOCAL_LIBRARY_ID = 'local';
 export type SyncStatus = 'local_only' | 'synced' | 'pending_push' | 'conflict';
 
 export interface SavedTemplate {
+  publicSource?: { id: string; revision: number; name: string; username: string };
   id: string;
   libraryId?: string;
   name: string;

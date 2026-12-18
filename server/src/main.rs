@@ -24,12 +24,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing::info!("Running SeaORM migrations...");
     Migrator::up(&db, None).await?;
+    if std::env::args().nth(1).as_deref() == Some("reindex-public") {
+        lcc_server::routes::public_templates::backfill(&db).await?;
+        return Ok(());
+    }
 
     let state = AppState::new(config, db);
     let app = build_router(state);
 
     tracing::info!("Lyric-Chord Creator server listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
 }

@@ -1,3 +1,4 @@
+import { publicEnabled } from '../lib/public-library-store';
 import { createMemo, createSignal, Show, For } from 'solid-js';
 import { useLinkState, useNavigate } from '@solidjs/router';
 import { paths } from '../router';
@@ -84,6 +85,13 @@ export default function Sidebar() {
       ),
       badge: () => localTemplates().length,
     },
+    ...(publicEnabled ? [{
+      label: 'Public Library',
+      href: paths.public,
+      path: '/public',
+      icon: <span class="i-lucide-globe w-5 h-5" aria-hidden="true" />,
+      badge: undefined,
+    }] : []),
   ];
 
   const handleAddCloudLibraryClick = () => {

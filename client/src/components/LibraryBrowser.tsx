@@ -30,13 +30,18 @@ import { isCloudAvailable, isOnline } from '../lib/auth-store';
 import { pickGoogleDriveExistingFiles } from '../lib/google-picker';
 import { ChordGuidePages, extractSongsMetadata } from '../lib/template-processor';
 
-const PAGE_SIZE = 10;
+import { LibrarySearch, LibraryPages, PAGE_SIZE, cardClass } from './LibraryControls';
+import { publicEnabled } from '../lib/public-library-store';
+import { PublishSaved } from './PublishPicker';
 
 interface LibraryBrowserProps {
   libraryId: string;
 }
 
 export default function LibraryBrowser(props: LibraryBrowserProps) {
+  const [publishing, setPublishing] = createSignal<SavedTemplate | null>(null, {
+    name: 'library_publishing',
+  });
   let fileInputRef: HTMLInputElement | undefined;
 
   const isLocal = createMemo(() => props.libraryId === LOCAL_LIBRARY_ID, {
@@ -417,53 +422,13 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
 
         {/* Search Bar Section */}
         <div class="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-          <form onSubmit={handleTriggerSearch} class="flex flex-col sm:flex-row gap-2.5">
-            <div class="relative flex-1">
-              <span class="absolute left-3 top-2.5 text-slate-400">
-                <span class="i-lucide-search w-4 h-4" aria-hidden="true" />
-              </span>
-              <input
-                type="text"
-                value={searchInput()}
-                onInput={(e) => setSearchInput(e.currentTarget.value)}
-                placeholder="Search templates, song title, artist, or lyrics..."
-                class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
-              />
-              <Show when={searchInput()}>
-                <button
-                  type="button"
-                  onClick={() => setSearchInput('')}
-                  class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded"
-                  aria-label="Clear input"
-                >
-                  <span class="i-lucide-x w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </Show>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <select
-                value={searchField()}
-                onChange={(e) => setSearchField(e.currentTarget.value as SearchField)}
-                class="px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
-                aria-label="Search field category"
-              >
-                <option value="all">All Fields</option>
-                <option value="name">Template Name</option>
-                <option value="title">Song Title</option>
-                <option value="artist">Artist</option>
-                <option value="lyrics">Lyrics</option>
-              </select>
-
-              <button
-                type="submit"
-                class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors shrink-0"
-              >
-                <span class="i-lucide-search w-3.5 h-3.5" aria-hidden="true" />
-                <span>Search</span>
-              </button>
-            </div>
-          </form>
+          <LibrarySearch
+            query={searchInput()}
+            field={searchField()}
+            onQuery={setSearchInput}
+            onField={setSearchField}
+            onSubmit={handleTriggerSearch}
+          />
 
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 pt-1">
             <div class="flex items-center gap-2">
@@ -548,7 +513,7 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <For each={paginatedTemplates()}>
               {(template) => (
-                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md transition-all flex flex-col overflow-hidden group">
+                <div class={cardClass}>
                   <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2">
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2">
@@ -622,6 +587,17 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
 
                   <div class="p-3 bg-white dark:bg-slate-900 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
                     <div class="flex items-center gap-1">
+                      <Show when={publicEnabled}>
+                        <button
+                          type="button"
+                          class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-100"
+                          onClick={() => setPublishing(template)}
+                          title="Publish to Public Library"
+                          aria-label="Publish to Public Library"
+                        >
+                          <span class="i-lucide-globe w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </Show>
                       <button
                         type="button"
                         onClick={() => handleExport(template)}
@@ -676,50 +652,12 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
         </Show>
 
         {/* Pagination */}
-        <Show when={totalPages() > 1}>
-          <div class="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              disabled={currentPage() <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              <span class="i-lucide-arrow-left w-3.5 h-3.5" aria-hidden="true" />
-              <span>Previous</span>
-            </button>
-
-            <div class="flex items-center gap-1">
-              <For each={Array.from({ length: totalPages() }, (_, i) => i + 1)}>
-                {(pageNum) => (
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage(pageNum)}
-                    class={[
-                      'w-8 h-8 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center',
-                      currentPage() === pageNum
-                        ? 'bg-sky-600 text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800',
-                    ]}
-                  >
-                    {pageNum}
-                  </button>
-                )}
-              </For>
-            </div>
-
-            <button
-              type="button"
-              disabled={currentPage() >= totalPages()}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages(), p + 1))}
-              class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              <span>Next</span>
-              <span class="i-lucide-arrow-right w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </Show>
+        <LibraryPages total={totalPages()} page={Math.min(currentPage(),totalPages())} onPage={setCurrentPage}/>
       </div>
 
+      <Show when={publishing()} keyed>
+        {(item) => <PublishSaved item={item} onClose={() => setPublishing(null)} />}
+      </Show>
       {/* Rename Modal */}
       <Show when={renamingTemplate()}>
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs modal-backdrop">

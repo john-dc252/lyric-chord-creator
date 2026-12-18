@@ -1,0 +1,4 @@
+@title: First
+Am{C}azing grace
+@title: Second
+@artist: 100%_ Music

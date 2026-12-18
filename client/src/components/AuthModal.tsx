@@ -34,7 +34,7 @@ export default function AuthModal(props: AuthModalProps) {
             </div>
             <div>
               <h2 id="auth-modal-title" class="font-bold text-sm text-slate-900 dark:text-white">
-                Sign In for Cloud Libraries
+                Sign In
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">
                 Authenticate via OpenID Connect (OIDC)
@@ -54,7 +54,7 @@ export default function AuthModal(props: AuthModalProps) {
         {/* Body */}
         <div class="p-5 flex flex-col gap-4">
           <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Sign in with Google or Microsoft to mount folders from your Google Drive or OneDrive as{' '}
+            Sign in with Google or Microsoft to publish or report public templates, or connect Google Drive or OneDrive as{' '}
             <strong class="text-slate-900 dark:text-white">Cloud Libraries</strong>. Your chord
             sheets stay as plain <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">.lcct.txt</code>{' '}
             files in the folders you choose.

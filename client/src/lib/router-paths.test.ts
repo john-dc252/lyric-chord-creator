@@ -9,7 +9,13 @@ import { createRouter, hashHistory } from '@solidjs/router';
  */
 describe('router paths proxy', () => {
   const { paths } = createRouter({
-    routes: [{ path: '/' }, { path: '/about' }, { path: '/gallery' }],
+    routes: [
+      { path: '/' },
+      { path: '/about' },
+      { path: '/gallery' },
+      { path: '/public' },
+      { path: '/public/templates/:id' },
+    ],
     history: hashHistory(),
   });
 
@@ -17,6 +23,8 @@ describe('router paths proxy', () => {
     expect(paths()).toBe('#/');
     expect(paths.about()).toBe('#/about');
     expect(paths.gallery()).toBe('#/gallery');
+    expect(paths.public()).toBe('#/public');
+    expect(String(paths.public.templates('abc'))).toBe('#/public/templates/abc');
   });
 
   it('coerces uncalled nodes to the same display href', () => {

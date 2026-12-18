@@ -104,3 +104,24 @@ While I developed the template syntax, processor, and CSS-based chord anchoring 
 ## 📄 License
 
 MIT
+
+## Public Library
+
+Open `#/public` to browse without an account. Choose **Publish a Template** to share a snapshot of a saved sheet. A public username is required only for publishing. Use **Create My Version** for an independent arrangement with source credit. Reopen the same action in the same tab to resume a draft after sign-in. Save privately for durable offline access. Source metadata stays in the browser database and is excluded from exported and cloud text files.
+
+### Operations
+
+1. Deploy the server first. It applies the PostgreSQL migrations at startup. Set `FRONTEND_URL` to the application URL and configure `CORS_ALLOWED_ORIGIN` for a separate frontend origin. Public mutations require a matching Origin header and a signed-in session.
+2. Set `VITE_PUBLIC_TAKEDOWN_EMAIL` to a monitored contact before release. Verify the contribution terms and the reporting flow with the people handling removals. Test guest browsing and two-account publishing in staging.
+3. Build and deploy the client. To disable the feature, set `PUBLIC_LIBRARY_ENABLED=false` on the server and restart. Build with `VITE_PUBLIC_LIBRARY_ENABLED=false` to hide the UI. Neither switch removes data.
+4. The server limits public requests per peer address per process to 300 reads and 60 writes a minute. A reverse proxy shares a peer budget. Configure deployment-specific limits at the proxy and review capacity before launch.
+
+Run `lcc-server reindex-public` with the server environment after changing search extraction. It processes records in batches and skips concurrent changes. To run the database integration test, set `PUBLIC_TEST_DATABASE_URL` to a disposable PostgreSQL database and `APP_TOKEN_ENCRYPTION_KEY` to a test key, then run `cargo test --manifest-path server/Cargo.toml --test public_library -- --ignored`. The test leaves sample records in that database.
+
+### Publication visibility
+
+Each publication has its own UUID, the final segment of its preview URL. The `public_templates.hidden` boolean defaults to `false`. To hide a publication, set it to `true` on the row with that UUID. Set it back to `false` to restore visibility. This affects search and direct previews without changing independent versions. Only database operators can change this flag.
+
+Reports stay private in `public_reports` until the publication or reporter is deleted. Changing visibility leaves reports intact.
+
+Deleting a publisher removes their publications. Independent versions retain historical attribution and remain accessible. For takedowns, inspect derived versions separately and review whether attribution also needs removal. Public search and preview exclude hidden sheets.

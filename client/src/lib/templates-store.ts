@@ -164,6 +164,7 @@ export function saveTemplate(
   content: string,
   existingId?: string,
   targetLibraryId?: string,
+  options?: { preserveEditor?: boolean; publicSource?: SavedTemplate['publicSource'] },
 ): SaveTemplateResult {
   const trimmedName = name.trim();
   if (!trimmedName) {
@@ -229,6 +230,7 @@ export function saveTemplate(
   } else {
     savedItem = {
       id: generateId(),
+      publicSource: options?.publicSource,
       libraryId,
       name: trimmedName,
       content,
@@ -242,7 +244,7 @@ export function saveTemplate(
   }
 
   updateState(updatedList);
-  setActiveTemplateId(savedItem.id);
+  if (!options?.preserveEditor) setActiveTemplateId(savedItem.id);
 
   dbPutTemplate(savedItem).catch((e) => console.error('Failed to put template to IndexedDB:', e));
 
@@ -342,7 +344,7 @@ export function duplicateTemplate(id: string): SavedTemplate | null {
     counter++;
   }
 
-  const result = saveTemplate(copyName, template.content, undefined, libId);
+  const result = saveTemplate(copyName, template.content, undefined, libId, { publicSource: template.publicSource });
   return result.success && result.template ? result.template : null;
 }
 

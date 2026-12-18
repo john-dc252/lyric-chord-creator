@@ -20,6 +20,7 @@ pub fn build_router(state: AppState) -> Router {
     let api_routes = Router::new()
         .route("/health", get(health))
         .merge(routes::auth::router())
+        .merge(routes::public_templates::router())
         .merge(routes::storage::router())
         .merge(routes::libraries::router());
 

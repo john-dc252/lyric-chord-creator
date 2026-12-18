@@ -130,7 +130,7 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
   if (init?.body && !headers.has('Content-Type')) {
@@ -154,7 +154,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     const message =
       typeof payload.error === 'string' ? payload.error : `Request failed (${res.status})`;
 
-    if (res.status === 412 || payload.code === 'REMOTE_CONFLICT') {
+    if ((res.status === 412 && !path.startsWith('/public/')) || payload.code === 'REMOTE_CONFLICT') {
       throw new RemoteConflictError(message, {
         remoteEtag: typeof payload.remoteEtag === 'string' ? payload.remoteEtag : undefined,
         remoteUpdatedAt:

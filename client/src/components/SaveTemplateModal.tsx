@@ -1,3 +1,4 @@
+import { currentUser } from '../lib/auth-store';
 import { createSignal, createMemo, Show, For, onSettled } from 'solid-js';
 import {
   activeLibraryId,
@@ -11,6 +12,9 @@ import { cloudLibraries, pushCloudTemplate } from '../lib/cloud-libraries-store'
 import { extractSongTitle, extractSongsMetadata } from '../lib/template-processor';
 
 interface SaveTemplateModalProps {
+  preserveEditor?: boolean;
+  publicSource?: SavedTemplate['publicSource'];
+  initialName?: string;
   content: string;
   existingTemplate?: SavedTemplate | null;
   onSaveSuccess: (template: SavedTemplate) => void;
@@ -35,11 +39,13 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
     if (props.existingTemplate) {
       return getTemplateLibraryId(props.existingTemplate);
     }
-    return activeLibraryId() || LOCAL_LIBRARY_ID;
+    return props.preserveEditor ? LOCAL_LIBRARY_ID : activeLibraryId() || LOCAL_LIBRARY_ID;
   };
 
-  const [name, setName] = createSignal(defaultInitialName(), { name: 'save_template_name' });
-  const [targetLibraryId, setTargetLibraryId] = createSignal(defaultTargetLibrary(), {
+  const [name, setName] = createSignal(() => props.initialName ?? defaultInitialName(), {
+    name: 'save_template_name',
+  });
+  const [targetLibraryId, setTargetLibraryId] = createSignal(defaultTargetLibrary, {
     name: 'save_template_target_library',
   });
   const [errorMessage, setErrorMessage] = createSignal<string | null>(null, { name: 'save_error' });
@@ -81,7 +87,14 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
       return;
     }
 
-    const result = saveTemplate(val, props.content, props.existingTemplate?.id, targetLibraryId());
+    if (props.preserveEditor && targetLibraryId() !== LOCAL_LIBRARY_ID && !currentUser()) {
+      setErrorMessage('Please sign in again to save to a cloud library.');
+      return;
+    }
+    const result = saveTemplate(val, props.content, props.existingTemplate?.id, targetLibraryId(), {
+      preserveEditor: props.preserveEditor,
+      publicSource: props.publicSource,
+    });
     if (result.success && result.template) {
       if (targetLibraryId() !== LOCAL_LIBRARY_ID) {
         void pushCloudTemplate(result.template);
@@ -136,7 +149,7 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
         {/* Form Body */}
         <form onSubmit={handleSave} class="p-5 space-y-4">
           {/* Destination Library Picker */}
-          <Show when={cloudLibraries().length > 0}>
+          <Show when={(!props.preserveEditor || currentUser()) && cloudLibraries().length > 0}>
             <div>
               <label
                 for="template-library-select"
@@ -206,7 +219,8 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
           {/* Extracted Metadata Preview */}
           <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs space-y-2">
             <div class="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
-              Extracted Song Metadata ({songsList().length} {songsList().length === 1 ? 'song' : 'songs'})
+              Extracted Song Metadata ({songsList().length}{' '}
+              {songsList().length === 1 ? 'song' : 'songs'})
             </div>
             <Show
               when={songsList().length > 0}

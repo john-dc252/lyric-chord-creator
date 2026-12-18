@@ -1,3 +1,5 @@
+import { UsernameSettings } from './UsernameSettings';
+import { publicEnabled } from '../lib/public-library-store';
 import { createSignal, For, Show } from 'solid-js';
 import { getOidcLinkUrl } from '../lib/api-client';
 import {
@@ -129,6 +131,7 @@ export default function AccountModal(props: AccountModalProps) {
 
         {/* Body */}
         <div class="p-5 flex flex-col gap-5">
+          <Show when={publicEnabled}><UsernameSettings /></Show>
           {/* Linked Sign-In Methods */}
           <div class="flex flex-col gap-2.5">
             <div>

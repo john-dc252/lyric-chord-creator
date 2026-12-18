@@ -39,9 +39,12 @@ function Preview() {
   return (
     <main class={wrapper}>
       <div class="max-w-5xl mx-auto space-y-4">
-        <a href="#/public" class={link}>
-          ← Public Library
-        </a>
+        <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <a href="#/public" class={link}>
+            ← Public Library
+          </a>
+          <Guidelines />
+        </header>
         <Show when={data()} keyed fallback={<PublicStatus detail error={error()} retry={retry} />}>
           {(item) => <Sheet item={item} reload={retry} />}
         </Show>
@@ -141,7 +144,6 @@ function Sheet(props: { item: Publication; reload: () => void }) {
       <div class="guide-sheet-container flex flex-col gap-4 font-mono overflow-auto p-4 bg-slate-200 dark:bg-slate-900 rounded-xl">
         <ChordGuidePages template={props.item.content} />
       </div>
-      <Guidelines />
       <Show when={mode() === 'login'}>
         <AuthModal onClose={() => setMode(null)} />
       </Show>

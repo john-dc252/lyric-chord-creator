@@ -54,7 +54,7 @@ function CatalogBrowser() {
   return (
     <main class={wrapper}>
       <Title>Public Library - Lyric-Chord Creator</Title>
-      <div class="max-w-6xl mx-auto space-y-5">
+      <div class="mx-auto flex max-w-6xl flex-col gap-5 sm:gap-6">
         <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h1 class="font-bold text-xl flex gap-2 items-center">
@@ -65,9 +65,12 @@ function CatalogBrowser() {
               Find chord sheets by song, artist, lyrics or @username.
             </p>
           </div>
-          <PublishPicker />
+          <div class="flex max-w-full flex-wrap items-center gap-x-4 gap-y-2">
+            <Guidelines />
+            <PublishPicker />
+          </div>
         </header>
-        <div class="space-y-3">
+        <div class="flex flex-col gap-3">
           <LibrarySearch
             public
             query={query()}
@@ -79,7 +82,7 @@ function CatalogBrowser() {
               change({ q: query().trim(), field: field() });
             }}
           />
-          <div class="flex gap-2 flex-wrap items-center">
+          <div class="flex gap-2 flex-wrap items-center empty:hidden">
             <Show when={params().has('contributorId')}>
               <button class={secondary} onClick={() => change({ contributorId: '' })}>
                 {data()?.username ? '@' + data()?.username : 'Contributor'} × Remove filter
@@ -155,7 +158,6 @@ function CatalogBrowser() {
             </>
           )}
         </Show>
-        <Guidelines />
       </div>
     </main>
   );

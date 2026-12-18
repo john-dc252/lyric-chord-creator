@@ -20,7 +20,10 @@ export function Byline(props: { item: Summary }) {
 }
 export function PublicStatus(props: { error: number | null; retry: () => void; detail?: boolean }) {
   return (
-    <div role="status" class="text-center py-10 space-y-4">
+    <div
+      role="status"
+      class="flex flex-col items-center gap-6 px-3 py-12 text-center sm:gap-8 sm:py-20"
+    >
       <Show when={props.error} fallback="Loading…">
         <Show
           when={props.detail && props.error === 404}
@@ -38,14 +41,23 @@ export function PublicStatus(props: { error: number | null; retry: () => void; d
                 <circle cx="80" cy="48" r="46" fill="currentColor" opacity=".08" stroke="none" />
                 <path d="M48 68a18 18 0 0 1 0-36Q62 2 94 20M106 32q28 0 25 22-2 14-20 14H76M49 83l67-72" />
               </svg>
-              <p>
-                {!isOnline()
-                  ? "You're offline. Connect to explore the Public Library."
-                  : props.error === 429
-                    ? 'Too many requests. Please try again in a minute.'
-                    : 'We couldn’t reach the Public Library. Please try again in a moment.'}
-              </p>
-              <div class="flex gap-3 flex-wrap justify-center">
+              <div class="flex max-w-md flex-col gap-2">
+                <h2 class="text-lg font-semibold leading-snug sm:text-xl">
+                  {!isOnline()
+                    ? "You're offline."
+                    : props.error === 429
+                      ? 'Too many requests.'
+                      : 'We couldn’t reach the Public Library.'}
+                </h2>
+                <p class="text-sm leading-6 text-slate-600 dark:text-slate-400">
+                  {!isOnline()
+                    ? 'Connect to explore the Public Library.'
+                    : props.error === 429
+                      ? 'Please try again in a minute.'
+                      : 'Please try again in a moment.'}
+                </p>
+              </div>
+              <div class="flex w-full max-w-xs flex-col justify-center gap-3 sm:flex-row sm:gap-4">
                 <button class={primary} onClick={props.retry}>
                   Try Again
                 </button>
@@ -67,23 +79,54 @@ export function PublicStatus(props: { error: number | null; retry: () => void; d
 }
 export function Guidelines() {
   const contact = import.meta.env.VITE_PUBLIC_TAKEDOWN_EMAIL;
+  let dialog!: HTMLDialogElement;
   return (
-    <details class="text-sm text-slate-600 dark:text-slate-300">
-      <summary class="cursor-pointer">Sharing guidelines and copyright</summary>
-      <p class="mt-2">
-        Share only work you own or have permission to distribute and adapt. Credit the original
-        creators. Publishing allows others to download, adapt and republish versions with
-        attribution. Copies can survive deletion. Keep personal information and spam out of the
-        library.
-      </p>
-      <p>
-        For copyright removal, use Report on the publication and include the work and your claim.{' '}
-        <Show when={contact}>
-          <a class={link} href={'mailto:' + contact}>
-            Contact the review team
-          </a>
-        </Show>
-      </p>
-    </details>
+    <>
+      <button
+        type="button"
+        class={link + ' inline-flex items-center gap-1.5 py-2'}
+        aria-haspopup="dialog"
+        onClick={() => dialog.showModal()}
+      >
+        <span class="i-lucide-book-open w-4 h-4" aria-hidden="true" />
+        Sharing guidelines
+      </button>
+      <dialog
+        ref={(el) => {
+          dialog = el;
+        }}
+        aria-label="Sharing guidelines and copyright"
+        class="m-auto w-[92vw] max-w-md max-h-[90dvh] rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xl backdrop:bg-slate-950/60"
+      >
+        <div class="flex flex-col gap-4 p-5 sm:p-6">
+          <h2 class="text-lg font-bold">Sharing guidelines and copyright</h2>
+          <ul class="flex flex-col gap-3 list-disc pl-5 text-sm leading-6 text-slate-600 dark:text-slate-300">
+            <li>
+              Share only work you own or have permission to distribute and adapt. Credit the
+              original creators.
+            </li>
+            <li>
+              Others can download, adapt and republish your work with attribution. Their copies can
+              remain available after you delete yours.
+            </li>
+            <li>Keep personal information and spam out of the library.</li>
+          </ul>
+          <p class="border-t border-slate-200 dark:border-slate-700 pt-4 text-sm leading-6">
+            To request copyright removal, select <strong>Report</strong> on the publication.
+            Identify the work and explain your claim.{' '}
+            <Show when={contact}>
+              <a class={link} href={'mailto:' + contact}>
+                Contact the review team
+              </a>
+            </Show>
+          </p>
+          <div class="flex justify-end">
+            <button type="button" class={secondary} onClick={() => dialog.close()}>
+              Close
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }

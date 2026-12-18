@@ -1,5 +1,7 @@
 import { createMemo, createSignal } from 'solid-js';
-import { extractSongArtist, extractSongTitle, extractSongsMetadata } from './template-processor';
+import { closePublicDocument, openPublicDocument, publicBuffer, publicDocument } from './public-editor';
+import type { Publication } from './public-library-store';
+import { DEFAULT_TEMPLATE, extractSongArtist, extractSongTitle, extractSongsMetadata } from './template-processor';
 import {
   dbGetAllTemplates,
   dbPutTemplate,
@@ -40,9 +42,54 @@ export const [activeTemplateId, setActiveTemplateIdSignal] = createSignal<string
   { name: 'active_template_id_signal' },
 );
 
-export const [activeLibraryId, setActiveLibraryId] = createSignal<string>(LOCAL_LIBRARY_ID, {
+const [draftLibraryId, setDraftLibraryId] = createSignal<string>(LOCAL_LIBRARY_ID, {
   name: 'active_library_id_signal',
 });
+
+export const activePrivateTemplate = createMemo(() => {
+  const id = activeTemplateId();
+  return id ? savedTemplates().find(t => t.id === id) ?? null : null;
+}, { name: 'active_private_template' });
+
+export const PUBLIC_LIBRARY_ID = 'public';
+
+export function activeLibraryId() {
+  if (publicDocument()?.mode === 'edit') return PUBLIC_LIBRARY_ID;
+  const item = activePrivateTemplate();
+  return item ? getTemplateLibraryId(item) : draftLibraryId();
+}
+
+export const activeFile = createMemo(() => {
+  const doc = publicDocument();
+  if (doc) return doc.mode === 'edit' ? {name: doc.source.name, content: doc.content} : null;
+  return activePrivateTemplate();
+}, { name: 'editor_active_file' });
+
+export function editorIsDirty(content: string) {
+  const file = activeFile();
+  return file ? !!publicDocument()?.changes || content !== file.content : content.trim().length > 0;
+}
+
+export function editorBuffer() {
+  const draft = publicBuffer();
+  if (draft !== undefined) return draft;
+  try { return localStorage.getItem(STORAGE_KEY_TEMPLATE_CONTENT) ?? DEFAULT_TEMPLATE; }
+  catch { return DEFAULT_TEMPLATE; }
+}
+
+export function confirmEditorReplacement() {
+  const content = editorBuffer();
+  if (!activeFile() && !publicDocument() && content === DEFAULT_TEMPLATE) return true;
+  return !editorIsDirty(content) || window.confirm('Replace the current editor contents? Unsaved changes will be lost.');
+}
+
+export function loadPublicIntoEditor(item: Publication, mode: 'edit' | 'version') {
+  if (!confirmEditorReplacement() || !openPublicDocument(item, mode)) return false;
+  setActiveTemplateIdSignal(null);
+  setDraftLibraryId(LOCAL_LIBRARY_ID);
+  setEditorExternalUpdate(null);
+  return true;
+}
 
 /**
  * Signal incremented when an external action (e.g. "Load Remote Changes" in conflict modal)
@@ -82,7 +129,7 @@ export function getTemplatesForLibrary(libraryId: string): SavedTemplate[] {
 if (typeof window !== 'undefined') {
   try {
     const savedActiveId = localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
-    if (savedActiveId) {
+    if (savedActiveId && publicBuffer() === undefined) {
       setActiveTemplateIdSignal(savedActiveId);
     }
   } catch {}
@@ -118,7 +165,10 @@ export function getSavedTemplatesList(): SavedTemplate[] {
 }
 
 export function setActiveTemplateId(id: string | null): void {
+  closePublicDocument();
+  setEditorExternalUpdate(null);
   setActiveTemplateIdSignal(id);
+  if (!id) setDraftLibraryId(LOCAL_LIBRARY_ID);
   if (typeof window !== 'undefined') {
     try {
       if (id) {
@@ -244,7 +294,11 @@ export function saveTemplate(
   }
 
   updateState(updatedList);
-  if (!options?.preserveEditor) setActiveTemplateId(savedItem.id);
+  if (!options?.preserveEditor) {
+    setActiveTemplateId(savedItem.id);
+    setDraftLibraryId(libraryId);
+    try { localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, content); } catch {}
+  }
 
   dbPutTemplate(savedItem).catch((e) => console.error('Failed to put template to IndexedDB:', e));
 
@@ -344,7 +398,7 @@ export function duplicateTemplate(id: string): SavedTemplate | null {
     counter++;
   }
 
-  const result = saveTemplate(copyName, template.content, undefined, libId, { publicSource: template.publicSource });
+  const result = saveTemplate(copyName, template.content, undefined, libId, { publicSource: template.publicSource, preserveEditor: true });
   return result.success && result.template ? result.template : null;
 }
 
@@ -356,7 +410,7 @@ export function renameTemplate(id: string, newName: string): SaveTemplateResult 
   if (!template) {
     return { success: false, error: 'Template not found.' };
   }
-  return saveTemplate(newName, template.content, id, getTemplateLibraryId(template));
+  return saveTemplate(newName, template.content, id, getTemplateLibraryId(template), { preserveEditor: true });
 }
 
 /**
@@ -442,7 +496,7 @@ export function exportTemplateAsFile(name: string, content: string): void {
  */
 export function loadTemplateIntoEditor(template: SavedTemplate): void {
   setActiveTemplateId(template.id);
-  setActiveLibraryId(getTemplateLibraryId(template));
+  setDraftLibraryId(getTemplateLibraryId(template));
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, template.content);
@@ -457,7 +511,7 @@ export function loadTemplateIntoEditor(template: SavedTemplate): void {
  */
 export function createNewTemplate(targetLibraryId: string = LOCAL_LIBRARY_ID): void {
   setActiveTemplateId(null);
-  setActiveLibraryId(targetLibraryId);
+  setDraftLibraryId(targetLibraryId);
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_TEMPLATE_CONTENT, '');

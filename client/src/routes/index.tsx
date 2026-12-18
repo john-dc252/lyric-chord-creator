@@ -1,3 +1,4 @@
+import { persistPublicBuffer, publicDocument } from '../lib/public-editor';
 import { Title } from '@solidjs/meta';
 import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
 import ChordGuidePreview from '../components/ChordGuidePreview';
@@ -13,8 +14,8 @@ import {
   monospaceToTemplate,
 } from '../lib/template-processor';
 import {
-  activeTemplateId,
-  savedTemplates,
+  editorBuffer,
+  editorIsDirty,
   createNewTemplate,
   editorExternalUpdate,
 } from '../lib/templates-store';
@@ -23,20 +24,6 @@ type BooleanString = 'true' | 'false';
 
 const STORAGE_KEY_TEMPLATE = 'scgt_current_template';
 const STORAGE_KEY_PAPER = 'scgt_paper_config';
-
-function getInitialTemplate(): string {
-  if (typeof window !== 'undefined') {
-    try {
-      const savedTemplate = localStorage.getItem(STORAGE_KEY_TEMPLATE);
-      if (savedTemplate !== null) {
-        return savedTemplate;
-      }
-    } catch (e) {
-      console.error('Failed to load saved state from localStorage:', e);
-    }
-  }
-  return DEFAULT_TEMPLATE;
-}
 
 function getInitialPaperConfig(): PaperSizeConfig {
   if (typeof window !== 'undefined') {
@@ -53,7 +40,7 @@ function getInitialPaperConfig(): PaperSizeConfig {
 }
 
 export default function Home() {
-  const initialTemplate = getInitialTemplate();
+  const initialTemplate = editorBuffer();
 
   const [template, setTemplate] = createSignal<string>(initialTemplate, {
     name: 'editor_template',
@@ -98,7 +85,7 @@ export default function Home() {
 
   // Sync if template in localStorage was updated externally (e.g. from Gallery or About)
   onSettled(() => {
-    const current = getInitialTemplate();
+    const current = editorBuffer();
     if (current !== template()) {
       setTemplate(current);
       setTemplateStyle(detectTemplateStyle(current));
@@ -119,8 +106,12 @@ export default function Home() {
 
   // Persist template changes using Solid 2.0 two-argument createEffect(compute, apply)
   createEffect(
-    () => template(),
-    (val) => {
+    () => ({ content: template(), target: publicDocument() }),
+    ({content: val, target}) => {
+      if (target) {
+        persistPublicBuffer(val);
+        return;
+      }
       try {
         localStorage.setItem(STORAGE_KEY_TEMPLATE, val);
       } catch (e) {
@@ -160,24 +151,13 @@ export default function Home() {
   };
 
   const handleNewTemplate = () => {
+    if (isDirty() && template() !== DEFAULT_TEMPLATE && !confirm('Discard unsaved changes and start a new template?')) return;
     setTemplate('');
     createNewTemplate();
     showToast('Created new empty template.');
   };
 
-  const activeSavedTemplate = createMemo(() => {
-    const id = activeTemplateId();
-    if (!id) return null;
-    return savedTemplates().find((t) => t.id === id) || null;
-  }, { name: 'home_active_saved_template' });
-
-  const isDirty = createMemo(() => {
-    const existing = activeSavedTemplate();
-    if (existing) {
-      return template() !== existing.content;
-    }
-    return template().trim().length > 0;
-  }, { name: 'home_is_dirty' });
+  const isDirty = createMemo(() => editorIsDirty(template()), { name: 'home_is_dirty' });
 
   const currentSong = createMemo(
     () => extractSongAtLine(template(), cursorLine()),

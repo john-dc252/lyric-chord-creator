@@ -1,7 +1,8 @@
 import { EditorView } from '@codemirror/view';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { createSignal, flush, untrack } from 'solid-js';
-import { afterEach, describe, expect, test } from 'vitest';
+import { setActiveTemplateId } from '../lib/templates-store';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import TemplateEditor from './TemplateEditor';
 
 function getEditorView(container: HTMLElement): EditorView {
@@ -17,6 +18,11 @@ function getEditorView(container: HTMLElement): EditorView {
 }
 
 describe('<TemplateEditor /> Mono to Template modes', () => {
+  beforeEach(() => {
+    setActiveTemplateId(null);
+    flush();
+  });
+
   afterEach(() => {
     cleanup();
     localStorage.clear();

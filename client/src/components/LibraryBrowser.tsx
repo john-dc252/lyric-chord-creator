@@ -9,6 +9,7 @@ import {
   exportTemplateAsFile,
   loadTemplateIntoEditor,
   createNewTemplate,
+  confirmEditorReplacement,
   saveTemplate,
   resetToSeedTemplates,
   isTemplateNameUnique,
@@ -128,11 +129,13 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
   }, { name: 'paginated_templates' });
 
   const handleNewTemplate = () => {
+    if (!confirmEditorReplacement()) return;
     createNewTemplate(props.libraryId);
     window.location.href = '#/';
   };
 
   const handleOpenInEditor = (template: SavedTemplate) => {
+    if (!confirmEditorReplacement()) return;
     loadTemplateIntoEditor(template);
     showToast(`Loaded "${template.name}" into Editor.`);
     window.location.href = '#/';
@@ -270,7 +273,7 @@ export default function LibraryBrowser(props: LibraryBrowserProps) {
             uniqueName = `${rawName} (${counter})`;
             counter++;
           }
-          const res = saveTemplate(uniqueName, text, undefined, props.libraryId);
+          const res = saveTemplate(uniqueName, text, undefined, props.libraryId, { preserveEditor: true });
           if (res.success && res.template) {
             if (!isLocal()) {
               void pushCloudTemplate(res.template);

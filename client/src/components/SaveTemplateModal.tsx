@@ -5,6 +5,7 @@ import {
   getTemplateLibraryId,
   isTemplateNameUnique,
   LOCAL_LIBRARY_ID,
+  PUBLIC_LIBRARY_ID,
   saveTemplate,
   type SavedTemplate,
 } from '../lib/templates-store';
@@ -39,7 +40,8 @@ export default function SaveTemplateModal(props: SaveTemplateModalProps) {
     if (props.existingTemplate) {
       return getTemplateLibraryId(props.existingTemplate);
     }
-    return props.preserveEditor ? LOCAL_LIBRARY_ID : activeLibraryId() || LOCAL_LIBRARY_ID;
+    const library = activeLibraryId();
+    return props.preserveEditor || library === PUBLIC_LIBRARY_ID ? LOCAL_LIBRARY_ID : library;
   };
 
   const [name, setName] = createSignal(() => props.initialName ?? defaultInitialName(), {

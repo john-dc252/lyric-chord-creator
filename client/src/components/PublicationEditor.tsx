@@ -1,47 +1,41 @@
 import { createSignal, Show, untrack, onSettled } from 'solid-js';
 import { ApiError } from '../lib/api-client';
-import { currentUser } from '../lib/auth-store';
 import { publicApi, publicLink, type Source } from '../lib/public-library-store';
 import { ChordGuidePages } from '../lib/template-processor';
 import { UsernameSettings } from './UsernameSettings';
 import { Guidelines, input, primary, secondary } from './PublicCommon';
 import AuthModal from './AuthModal';
-import SaveTemplateModal from './SaveTemplateModal';
-import TemplateEditor from './TemplateEditor';
 
 interface Draft {
   name: string;
   content: string;
   description: string;
   source?: Source;
-  edit?: { id: string; revision: number };
   requestId?: string;
 }
 export default function PublicationEditor(props: {
   initial: Draft;
   draftKey: string;
   onClose: () => void;
-  onUpdated?: () => void;
 }) {
   const key = 'public-draft:' + untrack(() => props.draftKey);
   const initial = untrack(() => props.initial);
-  let restored = false;
+  const title = 'Publish to Public Library';
   function restore(): Draft {
     try {
       const cached = sessionStorage.getItem(key);
       if (cached) {
-        restored = true;
-        return JSON.parse(cached);
+        const saved: Draft = JSON.parse(cached);
+        const { name, description, requestId } = saved;
+        return { ...initial, name, description, requestId };
       }
     } catch {}
     return { ...initial, requestId: crypto.randomUUID() };
   }
   const [draft, setDraft] = createSignal<Draft>(restore(), { name: 'publication_snapshot' });
-  const [saving, setSaving] = createSignal(false, { name: 'public_save_private' });
   const [signIn, setSignIn] = createSignal(false, { name: 'publish_login' });
   const [busy, setBusy] = createSignal(false, { name: 'publish_busy' });
   const [message, setMessage] = createSignal('', { name: 'publish_status' });
-  const [conflict, setConflict] = createSignal(false, { name: 'publish_conflict' });
   const [expired, setExpired] = createSignal(false, { name: 'publish_expired' });
   let dialog!: HTMLDialogElement;
   onSettled(() => {
@@ -50,9 +44,11 @@ export default function PublicationEditor(props: {
   });
   function persist(value: Draft) {
     try {
-      sessionStorage.setItem(key, JSON.stringify(value));
+      const { name, description, requestId } = value;
+      const snapshot = { name, description, requestId };
+      sessionStorage.setItem(key, JSON.stringify(snapshot));
     } catch {
-      setMessage('Draft storage unavailable. Save privately before leaving.');
+      setMessage('Draft storage unavailable. Changes will be lost if you leave.');
     }
   }
   function change(patch: Partial<Draft>) {
@@ -63,12 +59,6 @@ export default function PublicationEditor(props: {
   function close() {
     props.onClose();
   }
-  function discard() {
-    if (!confirm('Discard this draft and reload the original?')) return;
-    sessionStorage.removeItem(key);
-    props.onClose();
-    props.onUpdated?.();
-  }
   async function publish(e: Event) {
     e.preventDefault();
     const d = draft();
@@ -76,16 +66,12 @@ export default function PublicationEditor(props: {
       name: d.name,
       description: d.description,
       content: d.content,
-      ...(d.edit
-        ? { revision: d.edit.revision }
-        : { requestId: d.requestId, parentId: d.source?.id, sourceRevision: d.source?.revision }),
+      requestId: d.requestId,
+      parentId: d.source?.id,
+      sourceRevision: d.source?.revision,
     };
     const submit = (allowDuplicate: boolean) =>
-      publicApi<{ id: string }>(
-        d.edit ? 'templates/' + d.edit.id : 'templates',
-        d.edit ? 'PATCH' : 'POST',
-        { ...body, allowDuplicate },
-      );
+      publicApi<{ id: string }>('templates', 'POST', { ...body, allowDuplicate });
     setBusy(true);
     setMessage('');
     persist(d);
@@ -97,11 +83,9 @@ export default function PublicationEditor(props: {
       });
       sessionStorage.removeItem(key);
       props.onClose();
-      if (d.edit) props.onUpdated?.();
-      else window.location.hash = publicLink(result.id);
+      window.location.hash = publicLink(result.id);
     } catch (err) {
       if (err instanceof ApiError) {
-        setConflict(err.status === 409);
         setExpired(err.status === 401);
       }
       setMessage((err as Error).message);
@@ -111,7 +95,7 @@ export default function PublicationEditor(props: {
   }
   return (
     <dialog
-      aria-label="Public Library publication editor"
+      aria-label={title}
       ref={(el) => {
         dialog = el;
       }}
@@ -123,22 +107,11 @@ export default function PublicationEditor(props: {
     >
       <div class="p-4 sm:p-6 space-y-4">
         <header class="flex items-center justify-between">
-          <h2 class="font-bold text-lg">
-            {draft().edit
-              ? 'Edit publication'
-              : draft().source
-                ? 'Create My Version'
-                : 'Publish to Public Library'}
-          </h2>
+          <h2 class="font-bold text-lg">{title}</h2>
           <button class={secondary} disabled={busy()} onClick={close}>
             Close
           </button>
         </header>
-        <Show when={restored}>
-          <p class="text-sm" role="status">
-            Resumed your draft from this tab. Discard it to start from the latest saved template.
-          </p>
-        </Show>
         <Show when={draft().source} keyed>
           {(s) => (
             <p class="text-sm">
@@ -163,30 +136,15 @@ export default function PublicationEditor(props: {
               onInput={(e) => change({ description: e.currentTarget.value })}
             />
           </label>
-          <div class="h-80">
-            <TemplateEditor
-              value={draft().content}
-              onInput={(content) => change({ content })}
-              onSaveDraft={() => setSaving(true)}
-            />
-          </div>
           <details open>
             <summary class="cursor-pointer mb-2">Preview</summary>
-            <div class="guide-sheet-container flex flex-col gap-4 max-h-72 overflow-auto p-3 bg-slate-200 dark:bg-slate-950">
+            <div class="guide-sheet-container scrollable flex flex-col gap-4 max-h-[45dvh] p-3 bg-slate-200 dark:bg-slate-950">
               <ChordGuidePages template={draft().content} />
             </div>
           </details>
-          <div class="flex flex-wrap gap-2">
-            <button class={secondary} onClick={() => setSaving(true)}>
-              Save privately
-            </button>
-            <button class={secondary} onClick={discard}>
-              {conflict() ? 'Reload latest' : 'Discard draft'}
-            </button>
-          </div>
           <Guidelines />
           <Show
-            when={currentUser() && !expired()}
+            when={!expired()}
             fallback={
               <button
                 class={primary}
@@ -215,11 +173,7 @@ export default function PublicationEditor(props: {
                   class={primary}
                   disabled={busy() || !draft().name.trim() || !draft().content.trim()}
                 >
-                  {busy()
-                    ? 'Publishing…'
-                    : draft().edit
-                      ? 'Update publication'
-                      : 'Publish to Public Library'}
+                  {busy() ? 'Publishing…' : 'Publish to Public Library'}{' '}
                 </button>
               </form>
             </UsernameSettings>
@@ -227,16 +181,6 @@ export default function PublicationEditor(props: {
         </fieldset>
         <p role="status">{message()}</p>
       </div>
-      <Show when={saving()}>
-        <SaveTemplateModal
-          preserveEditor
-          initialName={draft().name}
-          publicSource={draft().source}
-          content={draft().content}
-          onSaveSuccess={(t) => setMessage('Saved “' + t.name + '” privately.')}
-          onClose={() => setSaving(false)}
-        />
-      </Show>
       <Show when={signIn()}>
         <AuthModal onClose={() => setSignIn(false)} />
       </Show>

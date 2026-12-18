@@ -3,7 +3,7 @@ import { createSignal, For } from 'solid-js';
 import type { TemplateStyle } from '../../components/TemplateEditor';
 import { TemplateSyntaxHighlighter } from '../../components/TemplateSyntaxHighlighter';
 import { ChordGuidePages, monospaceToTemplate } from '../../lib/template-processor';
-import { setActiveTemplateId } from '../../lib/templates-store';
+import { confirmEditorReplacement, createNewTemplate } from '../../lib/templates-store';
 import { paths } from '../../router';
 
 interface ExampleSnippet {
@@ -149,8 +149,9 @@ export function ExamplesSection(props: ExamplesSectionProps) {
   };
 
   const loadExampleIntoEditor = (code: string) => {
+    if (!confirmEditorReplacement()) return;
     try {
-      setActiveTemplateId(null);
+      createNewTemplate();
       localStorage.setItem('scgt_current_template', code);
     } catch (e) {
       console.error('Failed to store example:', e);

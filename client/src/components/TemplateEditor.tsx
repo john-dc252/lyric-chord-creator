@@ -31,13 +31,18 @@ import {
   lyricChordLightHighlight,
 } from '../lib/editor-extensions';
 import {
-  activeTemplateId,
+  activeFile,
+  activePrivateTemplate,
+  editorIsDirty,
   exportTemplateAsFile,
   getTemplateLibraryId,
   LOCAL_LIBRARY_ID,
-  savedTemplates,
   saveTemplate,
 } from '../lib/templates-store';
+import { changePublicationDetails, publicDocument, savePublication, savingPublication } from '../lib/public-editor';
+import { ApiError } from '../lib/api-client';
+import { publicLink } from '../lib/public-library-store';
+import AuthModal from './AuthModal';
 import { pushCloudTemplate } from '../lib/cloud-libraries-store';
 import SaveTemplateModal from './SaveTemplateModal';
 import {
@@ -51,7 +56,6 @@ import {
 export { detectTemplateStyle, type TemplateStyle };
 
 interface TemplateEditorProps {
-  onSaveDraft?: () => void;
   value: string;
   onInput: (val: string) => void;
   templateStyle?: TemplateStyle;
@@ -228,22 +232,10 @@ export default function TemplateEditor(props: TemplateEditorProps) {
     { name: 'potentially_monosource' },
   );
 
-  // Active saved template object if currently linked
-  const activeSavedTemplate = createMemo(() => {
-    if (props.onSaveDraft) return null;
-    const id = activeTemplateId();
-    if (!id) return null;
-    return savedTemplates().find((t) => t.id === id) || null;
-  }, { name: 'active_saved_template' });
-
-  // Detects if current content has unsaved modifications
-  const isDirty = createMemo(() => {
-    const existing = activeSavedTemplate();
-    if (existing) {
-      return props.value !== existing.content;
-    }
-    return props.value.trim().length > 0;
-  }, { name: 'editor_is_dirty' });
+  const isDirty = createMemo(() => editorIsDirty(props.value), { name: 'editor_is_dirty' });
+  const [saveError, setSaveError] = createSignal('', { name: 'editor_public_error' });
+  const [login, setLogin] = createSignal(false, { name: 'editor_public_login' });
+  const editingPublic = () => publicDocument()?.mode === 'edit';
 
   // CodeMirror Extension Compartments for fine-grained dynamic updates
   const vimCompartment = new Compartment();
@@ -366,10 +358,24 @@ export default function TemplateEditor(props: TemplateEditorProps) {
     updateRelativeLineNumbers(!relativeLineNumbers());
 
   // Quick Save handler
+  async function savePublicChanges() {
+    if (savingPublication()) return;
+    setSaveError('');
+    try {
+      if (await savePublication(props.value)) props.onToast?.('Saved to the Public Library.');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setLogin(true);
+      setSaveError(error instanceof ApiError ? error.message : 'Unable to reach the Public Library. Try saving again.');
+    }
+  }
+
   const handleQuickSave = () => {
     setIsFileMenuOpen(false);
-    if (props.onSaveDraft) return props.onSaveDraft();
-    const existing = activeSavedTemplate();
+    if (editingPublic()) {
+      void savePublicChanges();
+      return;
+    }
+    const existing = activePrivateTemplate();
     if (!existing) {
       setSaveAsMode(false);
       setIsSaveModalOpen(true);
@@ -389,15 +395,14 @@ export default function TemplateEditor(props: TemplateEditorProps) {
 
   const handleSaveAs = () => {
     setIsFileMenuOpen(false);
-    if (props.onSaveDraft) return props.onSaveDraft();
     setSaveAsMode(true);
     setIsSaveModalOpen(true);
   };
 
   const handleExport = () => {
     setIsFileMenuOpen(false);
-    const existing = activeSavedTemplate();
-    const filename = existing?.name || 'song-chord-guide';
+    const existing = activeFile();
+    const filename = existing?.name || publicDocument()?.source.name || 'song-chord-guide';
     exportTemplateAsFile(filename, props.value);
     props.onToast?.(`Exported "${filename}.lcct.txt"!`);
   };
@@ -691,6 +696,42 @@ export default function TemplateEditor(props: TemplateEditorProps) {
         class="hidden"
       />
 
+      <Show when={editingPublic() && saveError()}>
+        <div role="alert" class="flex flex-wrap items-center gap-2 p-2 bg-amber-100 text-amber-950 text-xs">
+          {saveError()}
+          <button class="underline" onClick={handleSaveAs}>Save As</button>
+          <a class="underline" href={publicLink(publicDocument()!.source.id)}>View latest publication</a>
+        </div>
+      </Show>
+      <Show when={login()}><AuthModal onClose={() => setLogin(false)} /></Show>
+
+      <Show when={editingPublic()}>
+        <details class="px-3 py-2 text-xs text-violet-800 bg-violet-50 dark:bg-violet-950 dark:text-violet-200">
+          <summary class="cursor-pointer font-medium">Publication details · Save updates the public sheet</summary>
+          <fieldset
+            disabled={savingPublication()}
+            class="mt-2 flex flex-col gap-2"
+            onKeyDown={(event) => {
+              if (event.key.toLowerCase() === 's' && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
+                handleQuickSave();
+              }
+            }}
+          >
+            <label>Template name
+              <input class="w-full rounded border border-violet-300 bg-transparent px-2 py-1"
+                value={publicDocument()?.changes?.name ?? publicDocument()?.source.name}
+                onInput={(e) => changePublicationDetails({name: e.currentTarget.value})} />
+            </label>
+            <label>Description
+              <textarea class="w-full rounded border border-violet-300 bg-transparent px-2 py-1"
+                value={publicDocument()?.changes?.description ?? publicDocument()?.description}
+                onInput={(e) => changePublicationDetails({description: e.currentTarget.value})} />
+            </label>
+          </fieldset>
+        </details>
+      </Show>
+
       {/* Editor Toolbar Header */}
       <div
         class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700/80 text-xs text-slate-600 dark:text-slate-300 select-none">
@@ -744,9 +785,9 @@ export default function TemplateEditor(props: TemplateEditorProps) {
                   >
                     <span class="i-lucide-save w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"/>
                     <div class="flex-1">
-                      <div>{activeSavedTemplate() ? 'Save Changes' : 'Save to Library'}</div>
+                      <div>{activeFile() ? 'Save Changes' : 'Save to Library'}</div>
                       <div class="text-[10px] text-slate-400">
-                        {activeSavedTemplate() ? `Update "${activeSavedTemplate()?.name}"` : 'Save as unique template'}
+                        {activeFile() ? `Update "${activeFile()?.name}"` : 'Save as unique template'}
                       </div>
                     </div>
                   </button>
@@ -821,15 +862,16 @@ export default function TemplateEditor(props: TemplateEditorProps) {
           <button
             type="button"
             onClick={handleQuickSave}
+            disabled={editingPublic() && savingPublication()}
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors"
             title={
-              activeSavedTemplate()
-                ? `Save changes to "${activeSavedTemplate()?.name}" (Ctrl/Cmd+S)`
+              activeFile()
+                ? `Save changes to "${activeFile()?.name}" (Ctrl/Cmd+S)`
                 : 'Save template to library (Ctrl/Cmd+S)'
             }
           >
             <span class="i-lucide-save w-3.5 h-3.5" aria-hidden="true"/>
-            <span>Save</span>
+            <span>{editingPublic() && savingPublication() ? 'Saving…' : 'Save'}</span>
           </button>
 
           {/* Undo & Redo Buttons */}
@@ -876,11 +918,11 @@ export default function TemplateEditor(props: TemplateEditorProps) {
             ]}
             title={
               isDirty()
-                ? activeSavedTemplate()
-                  ? `Unsaved changes in "${activeSavedTemplate()?.name}". Click Save or press Ctrl/Cmd+S to update.`
+                ? activeFile()
+                  ? `Unsaved changes in "${activeFile()?.name}". Click Save or press Ctrl/Cmd+S to update.`
                   : 'Unsaved new draft. Click Save or press Ctrl/Cmd+S to store in your library.'
-                : activeSavedTemplate()
-                  ? `All changes saved to "${activeSavedTemplate()?.name}".`
+                : activeFile()
+                  ? `All changes saved to "${activeFile()?.name}".`
                   : 'No unsaved changes.'
             }
           >
@@ -898,7 +940,7 @@ export default function TemplateEditor(props: TemplateEditorProps) {
               </Show>
             </span>
             <span class="truncate">
-              {activeSavedTemplate() ? activeSavedTemplate()?.name : 'Draft'}
+              {activeFile() ? activeFile()?.name : 'Draft'}
             </span>
           </div>
 
@@ -1071,8 +1113,9 @@ export default function TemplateEditor(props: TemplateEditorProps) {
       <Show when={isSaveModalOpen()}>
         <SaveTemplateModal
           content={props.value}
-          existingTemplate={saveAsMode() ? null : activeSavedTemplate()}
-          publicSource={activeSavedTemplate()?.publicSource}
+          existingTemplate={saveAsMode() ? null : activePrivateTemplate()}
+          initialName={publicDocument()?.source.name}
+          publicSource={publicDocument()?.source ?? activePrivateTemplate()?.publicSource}
           onSaveSuccess={(saved) => {
             props.onToast?.(`Template "${saved.name}" saved to library!`);
             setIsSaveModalOpen(false);

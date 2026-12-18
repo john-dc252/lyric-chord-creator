@@ -2,7 +2,7 @@ import { useParams } from '@solidjs/router';
 import { createSignal, Show } from 'solid-js';
 import { Title } from '@solidjs/meta';
 import { currentUser } from '../../../lib/auth-store';
-import { exportTemplateAsFile } from '../../../lib/templates-store';
+import { exportTemplateAsFile, loadPublicIntoEditor } from '../../../lib/templates-store';
 import { ChordGuidePages } from '../../../lib/template-processor';
 import {
   publicApi,
@@ -20,7 +20,6 @@ import {
   wrapper,
   link,
 } from '../../../components/PublicCommon';
-import PublicationEditor from '../../../components/PublicationEditor';
 import AuthModal from '../../../components/AuthModal';
 import SaveTemplateModal from '../../../components/SaveTemplateModal';
 
@@ -46,18 +45,21 @@ function Preview() {
           <Guidelines />
         </header>
         <Show when={data()} keyed fallback={<PublicStatus detail error={error()} retry={retry} />}>
-          {(item) => <Sheet item={item} reload={retry} />}
+          {(item) => <Sheet item={item} />}
         </Show>
       </div>
     </main>
   );
 }
-function Sheet(props: { item: Publication; reload: () => void }) {
-  const [mode, setMode] = createSignal<'version' | 'edit' | 'save' | 'login' | null>(null, {
+function Sheet(props: { item: Publication }) {
+  const [mode, setMode] = createSignal<'save' | 'login' | null>(null, {
     name: 'public_sheet_action',
   });
   const [message, setMessage] = createSignal('', { name: 'public_sheet_feedback' });
   const [busy, setBusy] = createSignal(false, { name: 'public_sheet_busy' });
+  function openEditor(action: 'version' | 'edit') {
+    if (loadPublicIntoEditor(props.item, action)) window.location.hash = '#/';
+  }
   async function act(remove: boolean) {
     const t = props.item;
     if (
@@ -112,7 +114,7 @@ function Sheet(props: { item: Publication; reload: () => void }) {
         </Show>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button class={primary} onClick={() => setMode('version')}>
+        <button class={primary} onClick={() => openEditor('version')}>
           Create My Version
         </button>
         <button class={secondary} onClick={() => setMode('save')}>
@@ -125,7 +127,7 @@ function Sheet(props: { item: Publication; reload: () => void }) {
           Download
         </button>
         <Show when={props.item.canManage && currentUser()}>
-          <button class={secondary} onClick={() => setMode('edit')}>
+          <button class={secondary} onClick={() => openEditor('edit')}>
             Edit publication
           </button>
           <button class={secondary} disabled={busy()} onClick={() => act(true)}>
@@ -154,28 +156,6 @@ function Sheet(props: { item: Publication; reload: () => void }) {
           initialName={props.item.name}
           onSaveSuccess={(t) => setMessage('Saved “' + t.name + '” privately.')}
           onClose={() => setMode(null)}
-        />
-      </Show>
-      <Show when={mode() === 'edit' || mode() === 'version'}>
-        <PublicationEditor
-          draftKey={mode() + '-' + props.item.id}
-          initial={{
-            name: props.item.name,
-            content: props.item.content,
-            description: props.item.description,
-            ...(mode() === 'edit'
-              ? { edit: { id: props.item.id, revision: props.item.revision } }
-              : {
-                  source: {
-                    id: props.item.id,
-                    revision: props.item.revision,
-                    name: props.item.name,
-                    username: props.item.username,
-                  },
-                }),
-          }}
-          onClose={() => setMode(null)}
-          onUpdated={props.reload}
         />
       </Show>
     </>

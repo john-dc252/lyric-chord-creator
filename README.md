@@ -107,7 +107,9 @@ MIT
 
 ## Public Library
 
-Open `#/public` to browse without an account. Choose **Publish a Template** to share a snapshot of a saved sheet. A public username is required only for publishing. Use **Create My Version** for an independent arrangement with source credit. Reopen the same action in the same tab to resume a draft after sign-in. Save privately for durable offline access. Source metadata stays in the browser database and is excluded from exported and cloud text files.
+Open `#/public` to browse without an account. Choose **Publish a Template** to share a snapshot of a saved sheet. A public username is required only for publishing. Guests are prompted to sign in before choosing a sheet to publish.
+
+**Create My Version** opens the main editor as a new draft. Save it to a local or cloud library, then publish the saved copy to share an independent arrangement with source credit. **Edit publication** opens your published sheet in the main editor. When the purple Public Library label is visible, **Save** or Ctrl/Cmd+S updates the live publication. Use **Save As New Template** for a private copy instead. Public work in progress stays in this tab across reloads and sign-in. Source metadata stays in the browser database and is excluded from exported and cloud text files.
 
 ### Operations
 

@@ -58,11 +58,14 @@ export function UsernameSettings(props: {
               </p>
             </Show>
             <Show when={!props.publishing || !info.username}>
-              <form class="space-y-2" onSubmit={submit}>
-                <label>
+              <form
+                class={props.publishing ? 'grid gap-4 pt-2' : 'space-y-2'}
+                onSubmit={submit}
+              >
+                <label class={props.publishing ? 'grid gap-2 font-medium' : undefined}>
                   {info.username ? 'Change username' : 'Choose a public username'}
                   <input
-                    class={input}
+                    class={props.publishing ? input + ' mt-0 min-h-11 font-normal' : input}
                     required
                     name="username"
                     pattern="@?[A-Za-z0-9_]{3,30}"
@@ -70,17 +73,28 @@ export function UsernameSettings(props: {
                     autocomplete="off"
                   />
                 </label>
-                <p class="text-xs">
-                  Use 3–30 letters (A–Z), digits or underscores. Only required to publish. Changes
-                  update all your bylines.
-                </p>
-                <p>
-                  {info.changesRemaining} of 2 changes remaining in seven days.{' '}
-                  {info.nextEligibleAt
-                    ? 'Next change available ' + new Date(info.nextEligibleAt).toLocaleString()
-                    : ''}
-                </p>
-                <button class={secondary} disabled={busy() || !info.changesRemaining}>
+                <div
+                  class={props.publishing
+                    ? 'grid gap-2 text-sm leading-5 text-slate-600 dark:text-slate-300'
+                    : 'space-y-2'}
+                >
+                  <p class={props.publishing ? undefined : 'text-xs'}>
+                    Use 3–30 letters (A–Z), digits or underscores.
+                    <Show when={!props.publishing}>
+                      {' '}Only required to publish. Changes update all your bylines.
+                    </Show>
+                  </p>
+                  <p>
+                    {info.changesRemaining} of 2 changes remaining in seven days.{' '}
+                    {info.nextEligibleAt
+                      ? 'Next change available ' + new Date(info.nextEligibleAt).toLocaleString()
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  class={props.publishing ? secondary + ' min-h-11 mt-1' : secondary}
+                  disabled={busy() || !info.changesRemaining}
+                >
                   {info.username ? 'Change username' : 'Claim username'}
                 </button>
               </form>

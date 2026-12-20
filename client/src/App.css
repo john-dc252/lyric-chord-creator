@@ -202,3 +202,19 @@
   background: #1e3a5f !important;
   background-color: #1e3a5f !important;
 }
+
+/* Leave room for the fixed-width sheet beside the publication form. */
+@media (min-width: 75rem) {
+  .publication-layout {
+    grid-template-columns: minmax(0, 1fr) 43rem;
+    grid-template-rows: auto 1fr;
+  }
+
+  .publication-layout > details {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .publication-layout .guide-sheet-container {
+    max-height: min(68dvh, 42rem);
+  }
+}

@@ -123,83 +123,90 @@ export default function PublicationEditor(props: {
         e.preventDefault();
         if (!busy()) close();
       }}
-      class="m-auto rounded-xl w-[96vw] max-w-5xl max-h-[94dvh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 backdrop:bg-slate-950/60"
+      class="m-auto rounded-2xl shadow-2xl w-[95vw] max-w-6xl max-h-[94dvh] overflow-y-auto bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 backdrop:bg-slate-950/60"
     >
-      <div class="p-4 sm:p-6 space-y-4">
-        <header class="flex items-center justify-between">
-          <h2 class="font-bold text-lg">{title}</h2>
+      <div>
+        <header class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-4 sm:px-8 sm:py-5">
+          <h2 class="font-bold text-lg sm:text-xl">{title}</h2>
           <button class={secondary} disabled={busy()} onClick={close}>
             Close
           </button>
         </header>
-        <Show when={draft().source} keyed>
-          {(s) => (
-            <p class="text-sm">
-              Based on {s.name} by @{s.username} · revision {s.revision}
-            </p>
-          )}
-        </Show>
-        <fieldset disabled={busy()} class="space-y-3 min-w-0 text-sm">
-          <label class="block">
-            Template name
-            <input
-              class={input}
-              value={draft().name}
-              onInput={(e) => change({ name: e.currentTarget.value })}
-            />
-          </label>
-          <label class="block">
-            Description (optional)
-            <textarea
-              class={input}
-              value={draft().description}
-              onInput={(e) => change({ description: e.currentTarget.value })}
-            />
-          </label>
-          <details open>
-            <summary class="cursor-pointer mb-2">Preview</summary>
-            <div class="guide-sheet-container scrollable flex flex-col gap-4 max-h-[45dvh] p-3 bg-slate-200 dark:bg-slate-950">
+        <fieldset disabled={busy()} class="publication-layout min-w-0 grid gap-6 p-5 sm:p-8 sm:gap-8 text-sm">
+          <div class="min-w-0 space-y-5">
+            <Show when={draft().source} keyed>
+              {(s) => (
+                <p class="text-slate-600 dark:text-slate-400 break-words">
+                  Based on {s.name} by @{s.username} · revision {s.revision}
+                </p>
+              )}
+            </Show>
+            <label class="block font-medium">
+              Template name
+              <input
+                class={input + ' mt-2 font-normal'}
+                value={draft().name}
+                onInput={(e) => change({ name: e.currentTarget.value })}
+              />
+            </label>
+            <label class="block font-medium">
+              Description (optional)
+              <textarea
+                rows={4}
+                class={input + ' mt-2 font-normal'}
+                value={draft().description}
+                onInput={(e) => change({ description: e.currentTarget.value })}
+              />
+            </label>
+          </div>
+          <details open class="min-w-0">
+            <summary class="cursor-pointer font-semibold mb-3">Preview</summary>
+            <div class="guide-sheet-container scrollable flex flex-col gap-4 rounded-xl max-h-[45dvh] p-3 bg-slate-200 dark:bg-slate-950">
               <ChordGuidePages template={draft().content} />
             </div>
           </details>
-          <Guidelines />
-          <Show
-            when={!expired()}
-            fallback={
-              <button
-                class={primary}
-                onClick={() => {
+          <div class="min-w-0 border-t border-slate-200 dark:border-slate-700 pt-4 space-y-3">
+            <Guidelines />
+            <Show
+              when={!expired()}
+              fallback={
+                <button
+                  class={primary + ' w-full min-h-11'}
+                  onClick={() => {
+                    persist(draft());
+                    setSignIn(true);
+                  }}
+                >
+                  Sign in to publish
+                </button>
+              }
+            >
+              <UsernameSettings
+                publishing
+                onExpired={() => {
                   persist(draft());
                   setSignIn(true);
                 }}
               >
-                Sign in to publish
-              </button>
-            }
-          >
-            <UsernameSettings
-              publishing
-              onExpired={() => {
-                persist(draft());
-                setSignIn(true);
-              }}
-            >
-              <form onSubmit={publish} class="space-y-3">
-                <label class="block">
-                  <input required type="checkbox" /> I have permission to share this work. Anyone
-                  can download and adapt it.
-                </label>
-                <button
-                  class={primary}
-                  disabled={busy() || !draft().name.trim() || !draft().content.trim()}
-                >
-                  {busy() ? 'Publishing…' : 'Publish to Public Library'}{' '}
-                </button>
-              </form>
-            </UsernameSettings>
-          </Show>
+                <form onSubmit={publish} class="pt-3 space-y-6">
+                  <label class="flex items-start gap-3 leading-6 cursor-pointer">
+                    <input required type="checkbox" class="mt-1 w-4 h-4 shrink-0 accent-sky-600" />
+                    <span>
+                      I have permission to share this work. Anyone can download and adapt it.
+                    </span>
+                  </label>
+                  <button
+                    class={primary + ' w-full min-h-11'}
+                    disabled={busy() || !draft().name.trim() || !draft().content.trim()}
+                  >
+                    {busy() ? 'Publishing…' : 'Publish to Public Library'}{' '}
+                  </button>
+                </form>
+              </UsernameSettings>
+            </Show>
+            <p role="status" class="empty:hidden">{message()}</p>
+          </div>
         </fieldset>
-        <p role="status">{message()}</p>
       </div>
       <Show when={signIn()}>
         <AuthModal onClose={() => setSignIn(false)} />

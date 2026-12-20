@@ -27,6 +27,11 @@
 }
 
 /* Snappy Modal & Dialog animations */
+#test-version-modal::backdrop {
+  background: rgb(15 23 42 / 60%);
+  backdrop-filter: blur(4px);
+}
+
 .modal-backdrop {
   animation: modal-backdrop-appear 100ms cubic-bezier(0, 0, 0.2, 1);
 }

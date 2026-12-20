@@ -201,6 +201,7 @@ async function evaluateWhenReady(send, shot, timeoutMs = 20_000) {
               if (Date.now() > deadline) throw new Error('Editor did not render');
               await new Promise((r) => setTimeout(r, 100));
             }
+            document.querySelector("#test-version-modal")?.close();
             ${shot.prepare ?? ''}
             await Promise.race([
               document.fonts.ready,

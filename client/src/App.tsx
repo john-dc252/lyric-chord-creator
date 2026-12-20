@@ -5,6 +5,7 @@ import 'virtual:uno.css';
 import {Router} from './router';
 import {useRegisterSW} from "virtual:pwa-register/solid";
 import AppLayout from './components/AppLayout';
+import TestVersionModal from './components/TestVersionModal';
 import UpdateAvailableModal from './components/UpdateAvailableModal';
 import {isUpdatePromptOpen, registration, remindUpdateLater, setRegistration, showUpdatePrompt} from './lib/sw-update';
 import './App.css';
@@ -107,6 +108,7 @@ export default function App() {
       {(props) => (
         <AppLayout>
           <Title>Lyric-Chord Creator</Title>
+          <TestVersionModal />
           <Loading fallback={<main class="p-8 text-center text-slate-500">Loading…</main>}>
             {props.children}
           </Loading>
